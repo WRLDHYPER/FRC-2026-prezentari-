@@ -1,10 +1,12 @@
 package frc.robot;
 
+import edu.wpi.first.math.interpolation.InterpolatingDoubleTreeMap;
+
 public final class Constants {
     public static final String kCanBus = "ctre";
 
     public final class IntakeConstants {
-        public static final int kIntakeMotorID = 2;
+        public static final int kIntakeMotorID = 1;
         public static final int kPivotMotorID = 2;
         public static final int kCANcoderID = 1;
 
@@ -13,13 +15,52 @@ public final class Constants {
         public static final double kEjectSpeed = -0.75;
 
         // Pivot positions
-        public static final double kStowedPos = 0;
-        public static final double kIntakePos = 1;
+        public static final double kStowedPos = 0.75;
+        public static final double kIntakePos = 0;
+        public static final double kShakePos = 0.2;
+    }
 
-        // Pivot motor (TalonFX) config
-        public static final double kP = 1;
-        public static final double kI = 0;
-        public static final double kD = 0.01;
-        
+    public final class ClimbConstants {
+        public static final int kLeftMotorID = 0;
+        public static final int kRightMotorID = 0;
+
+        // Climb positions
+        public static final double kHomePos = 0;
+        public static final double kClimbPos = 0.5;
+        public static final double kExtendPos = 1;
+    }
+
+    public final class TransferConstants {
+        public static final int kSpindexerMotorID = 2;
+        public static final int kFeederMotorID = 3;
+
+        // Transfer speeds
+        public static final double kSpindexerSpeed = 0.75;
+        public static final double kFeederSpeed = 1;
+    }
+
+    public final class ShooterConstants {
+        public static final int kLeftMotorID = 4;
+        public static final int kRightMotorID = 5;
+        public static final int kHoodMotorID = 18;
+
+        // Fixed shooter speeds and angle
+        public static final double kCloseShootSpd = 0.5;
+        public static final double kTowerShootSpd = 0.5;
+        public static final double kCloseHoodPos = 0.1;
+        public static final double kTowerHoodPos = 0.1;
+
+        // Shooter LUT
+        public static final InterpolatingDoubleTreeMap velocityMap 
+            = new InterpolatingDoubleTreeMap();
+
+        public static final InterpolatingDoubleTreeMap hoodMap 
+            = new InterpolatingDoubleTreeMap();    
+
+        static {
+            velocityMap.put(0.5, 3000.0);
+            
+            hoodMap.put(0.5, 0.1);
+        }
     }
 }

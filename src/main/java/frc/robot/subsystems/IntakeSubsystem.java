@@ -3,36 +3,87 @@ package frc.robot.subsystems;
 import frc.robot.Constants;
 import frc.robot.Constants.IntakeConstants;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
+import com.ctre.phoenix6.signals.InvertedValue;
+import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.revrobotics.spark.SparkFlex;
+import com.revrobotics.spark.SparkBase.ResetMode;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkFlexConfig;
+import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.hardware.CANcoder;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 public class IntakeSubsystem extends SubsystemBase {
 
-    // Define devices
     private TalonFX pivotMotor = new TalonFX(IntakeConstants.kPivotMotorID, Constants.kCanBus);
     private CANcoder pivotCANcoder = new CANcoder(IntakeConstants.kCANcoderID, Constants.kCanBus);
     private SparkFlex intakeMotor = new SparkFlex(IntakeConstants.kIntakeMotorID, MotorType.kBrushless);
 
-    // Define configs
-    private TalonFXConfiguration pivotMotorConfig = new TalonFXConfiguration();
-    private SparkFlexConfig intakeMotorConfig = new SparkFlexConfig(); 
+    private SparkFlexConfig intakeMotorConfig = new SparkFlexConfig();
 
-    // Define control modes
     private final PositionVoltage positionVoltageControl 
     = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
 
     public IntakeSubsystem() {
-        applyTalonFXconfig();
+        configurePivotMotor();
+        configureIntakeMotor();
     }
 
-    private void applyTalonFXconfig() {
-        pivotMotorConfig.Slot0.kP = IntakeConstants.kP;
-        pivotMotorConfig.Slot0.kI = IntakeConstants.kI;
-        pivotMotorConfig.Slot0.kD = IntakeConstants.kD;
-    } 
+    public void pivotIntake(double position) {
+        pivotMotor.setControl(positionVoltageControl.withPosition(position));
+    }
+
+    public void runIntake(double speed) {
+        intakeMotor.set(speed);
+    }
+
+    public void stopIntake() {
+        intakeMotor.set(0);
+    }
+
+    @Override
+    public void periodic() {
+        SmartDashboard.putNumber("Pivot Motor Pos: ", pivotMotor.getPosition().getValueAsDouble());
+        SmartDashboard.putNumber("Pivot CANcoder Pos: ", pivotCANcoder.getAbsolutePosition().getValueAsDouble());
+        SmartDashboard.putNumber("Intake speed: ", intakeMotor.getAppliedOutput());
+        SmartDashboard.updateValues();
+    }
+
+    private void configurePivotMotor() {
+        var talonFXConfigs = new TalonFXConfiguration();
+        var slot0Configs = talonFXConfigs.Slot0;
+        
+        slot0Configs.kP = 0;
+        slot0Configs.kI = 0;
+        slot0Configs.kD = 0;
+
+        talonFXConfigs.MotorOutput.NeutralMode = NeutralModeValue.Coast;
+        talonFXConfigs.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
+
+        talonFXConfigs.CurrentLimits.StatorCurrentLimit = 120;
+        talonFXConfigs.CurrentLimits.SupplyCurrentLimit = 80;
+        talonFXConfigs.CurrentLimits.SupplyCurrentLowerLimit = 40;
+        talonFXConfigs.CurrentLimits.StatorCurrentLimitEnable = true;
+        talonFXConfigs.CurrentLimits.SupplyCurrentLimitEnable = true;
+        talonFXConfigs.CurrentLimits.SupplyCurrentLowerTime = 1;
+
+        talonFXConfigs.Feedback.FeedbackRemoteSensorID = pivotCANcoder.getDeviceID();
+        talonFXConfigs.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder;
+        talonFXConfigs.Feedback.RotorToSensorRatio = 37.5;
+        
+        pivotMotor.getConfigurator().apply(talonFXConfigs);
+    }
+    
+    private void configureIntakeMotor() {
+        intakeMotorConfig
+            .idleMode(IdleMode.kCoast)
+            .inverted(true)
+            .smartCurrentLimit(40);
+
+        intakeMotor.configure(intakeMotorConfig, ResetMode.kNoResetSafeParameters, null);
+    }
 }

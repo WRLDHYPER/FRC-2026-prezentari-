@@ -35,7 +35,7 @@ public class ShooterSubsystem extends SubsystemBase {
         configureShooterMotors();
     }
 
-    public void shoot(double velocity) {
+    public void setVelocity(double velocity) {
         velocityController.setSetpoint(velocity, ControlType.kVelocity);
     }
 
@@ -43,7 +43,7 @@ public class ShooterSubsystem extends SubsystemBase {
         hoodMotor.setControl(positionVoltageControl.withPosition(position));
     }
 
-    public void setManualPow(double speed) {
+    public void setPower(double speed) {
         leftMotor.set(speed);
     }
 
@@ -53,19 +53,20 @@ public class ShooterSubsystem extends SubsystemBase {
         hoodMotor.setControl(positionVoltageControl.withPosition(0));
     }
 
-    @Override
-    public void periodic() {
-        SmartDashboard.putNumber("Shooter Setpoint: ", velocityController.getSetpoint());
-        SmartDashboard.putNumber("Hood Position: ", hoodMotor.getPosition().getValueAsDouble());
-        SmartDashboard.updateValues();
-    }
-
     public static double calculateVelocity(double distanceMeters) {
         return ShooterConstants.velocityMap.get(distanceMeters);
     }
 
     public static double calculateHoodPos(double distanceMeters) {
         return ShooterConstants.hoodMap.get(distanceMeters);
+    }
+
+    @Override
+    public void periodic() {
+        SmartDashboard.putNumber("Shooter Setpoint: ", velocityController.getSetpoint());
+        SmartDashboard.putNumber("Shooter Current: ", leftMotor.getOutputCurrent());
+        SmartDashboard.putNumber("Hood Position: ", hoodMotor.getPosition().getValueAsDouble());
+        SmartDashboard.updateValues();
     }
 
     private void configureHoodMotor() {
@@ -88,6 +89,7 @@ public class ShooterSubsystem extends SubsystemBase {
         
         hoodMotor.getConfigurator().apply(talonFXConfigs);
 
+        // Reset encoder position at start
         hoodMotor.setPosition(0);
     }
 

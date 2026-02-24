@@ -57,6 +57,7 @@ public class ClimbSubsystem extends SubsystemBase {
         leftMotor.getConfigurator().apply(talonFXConfigs);
         rightMotor.setControl(new Follower(leftMotor.getDeviceID(), MotorAlignmentValue.Opposed));
 
+        // Reset encoder position at start
         leftMotor.setPosition(0);
         rightMotor.setPosition(0);
     }

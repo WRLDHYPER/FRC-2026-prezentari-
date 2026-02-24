@@ -6,7 +6,7 @@ public final class Constants {
     public static final String kCanBus = "ctre";
 
     public final class IntakeConstants {
-        public static final int kIntakeMotorID = 1;
+        public static final int kIntakeMotorID = 2;
         public static final int kPivotMotorID = 2;
         public static final int kCANcoderID = 1;
 
@@ -21,8 +21,8 @@ public final class Constants {
     }
 
     public final class ClimbConstants {
-        public static final int kLeftMotorID = 0;
-        public static final int kRightMotorID = 0;
+        public static final int kLeftMotorID = 17;
+        public static final int kRightMotorID = 10;
 
         // Climb positions
         public static final double kHomePos = 0;
@@ -31,7 +31,7 @@ public final class Constants {
     }
 
     public final class TransferConstants {
-        public static final int kSpindexerMotorID = 2;
+        public static final int kSpindexerMotorID = 1;
         public static final int kFeederMotorID = 3;
 
         // Transfer speeds

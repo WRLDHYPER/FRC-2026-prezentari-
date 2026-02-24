@@ -50,6 +50,7 @@ public class IntakeSubsystem extends SubsystemBase {
         SmartDashboard.putNumber("Pivot Motor Pos: ", pivotMotor.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Pivot CANcoder Pos: ", pivotCANcoder.getAbsolutePosition().getValueAsDouble());
         SmartDashboard.putNumber("Intake speed: ", intakeMotor.getAppliedOutput());
+        SmartDashboard.putNumber("Intake current: ", intakeMotor.getOutputCurrent());
         SmartDashboard.updateValues();
     }
 

@@ -73,7 +73,7 @@ public class ShooterSubsystem extends SubsystemBase {
         var talonFXConfigs = new TalonFXConfiguration();
         var slot0Configs = talonFXConfigs.Slot0;
         
-        slot0Configs.kP = 0;
+        slot0Configs.kP = 2;
         slot0Configs.kI = 0;
         slot0Configs.kD = 0;
 

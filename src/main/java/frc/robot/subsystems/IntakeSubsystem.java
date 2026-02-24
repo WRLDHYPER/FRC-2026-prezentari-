@@ -48,7 +48,7 @@ public class IntakeSubsystem extends SubsystemBase {
     @Override
     public void periodic() {
         SmartDashboard.putNumber("Pivot Motor Pos: ", pivotMotor.getPosition().getValueAsDouble());
-        SmartDashboard.putNumber("Pivot CANcoder Pos: ", pivotCANcoder.getAbsolutePosition().getValueAsDouble());
+        SmartDashboard.putNumber("Pivot CANcoder Pos: ", pivotCANcoder.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Intake speed: ", intakeMotor.getAppliedOutput());
         SmartDashboard.putNumber("Intake current: ", intakeMotor.getOutputCurrent());
         SmartDashboard.updateValues();
@@ -58,8 +58,8 @@ public class IntakeSubsystem extends SubsystemBase {
         var talonFXConfigs = new TalonFXConfiguration();
         var slot0Configs = talonFXConfigs.Slot0;
         
-        slot0Configs.kP = 0;
-        slot0Configs.kI = 0;
+        slot0Configs.kP = 20;
+        slot0Configs.kI = 3.5;
         slot0Configs.kD = 0;
 
         talonFXConfigs.MotorOutput.NeutralMode = NeutralModeValue.Coast;
@@ -82,7 +82,7 @@ public class IntakeSubsystem extends SubsystemBase {
     private void configureIntakeMotor() {
         intakeMotorConfig
             .idleMode(IdleMode.kCoast)
-            .inverted(true)
+            .inverted(false)
             .smartCurrentLimit(40);
 
         intakeMotor.configure(intakeMotorConfig, ResetMode.kNoResetSafeParameters, null);

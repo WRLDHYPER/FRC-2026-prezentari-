@@ -11,12 +11,12 @@ public final class Constants {
         public static final int kCANcoderID = 1;
 
         // Intake speeds
-        public static final double kCollectSpeed = 0.75;
+        public static final double kCollectSpeed = 1;
         public static final double kEjectSpeed = -0.75;
 
         // Pivot positions
-        public static final double kStowedPos = 0.75;
-        public static final double kIntakePos = 0;
+        public static final double kStowedPos = 1.7;
+        public static final double kIntakePos = 1;
         public static final double kShakePos = 0.2;
     }
 

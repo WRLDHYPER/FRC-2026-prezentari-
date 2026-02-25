@@ -1,5 +1,7 @@
 package frc.robot.commands;
 
+import java.lang.reflect.Field;
+
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import edu.wpi.first.math.controller.PIDController;
@@ -7,6 +9,7 @@ import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.wpilibj.Timer;
+import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.Constants;
@@ -22,19 +25,24 @@ public class ShootCommand extends Command {
     private TransferSubsystem transferSubsystem;
     private IntakeSubsystem intakeSubsystem;
     private CommandSwerveDrivetrain driveSubsystem;
+
     private SwerveRequest.RobotCentric drive 
     = new SwerveRequest.RobotCentric().withDriveRequestType(DriveRequestType.OpenLoopVoltage);
 
+    // All distances are in meters, all angles are in radians
     private Pose2d robotPose;
-    private Translation2d robotTranslation = robotPose.getTranslation();
-    private Translation2d targetTranslation = new Translation2d(0, 0);
-    private Translation2d delta;
-    private Rotation2d targetAngle = new Rotation2d(delta.getX(), delta.getY());
-    private double targetVelocity = 0;
-    private double targetHoodPos = 0; 
-    private double rotationSpeed;
+    private Pose2d hubPose;
+    private Translation2d deltaAngle;
+    private Rotation2d angleToHub;
+    private double distanceToHub;
+    private double targetVelocity;
+    private double targetHoodPos; 
+    private double targetRotationSpeed;
+    private Field2d robotField = new Field2d();
+    private Field2d hubField = new Field2d();
+    
 
-    private PIDController headingController = new PIDController(10, 0, 0);
+    private PIDController headingController = new PIDController(1, 0, 0);
 
     private boolean intakeUp = false;
     private double lastToggleTime = 0;
@@ -53,15 +61,17 @@ public class ShootCommand extends Command {
 
     @Override
     public void initialize() {
+
         if (allianceColor.equals("red"))
-            targetTranslation = Constants.redHubPose;
-        else targetTranslation = Constants.blueHubPose;
+            hubPose = Constants.redHubPose;
+        else hubPose = Constants.blueHubPose;
 
         headingController.enableContinuousInput(-Math.PI, Math.PI);
     }
 
     @Override
     public void execute() {
+
         robotPose = driveSubsystem.getState().Pose;
 
         // // Shake intake to prevent jamming
@@ -77,25 +87,36 @@ public class ShootCommand extends Command {
         //     intakeSubsystem.pivotIntake(IntakeConstants.kShakePos);
         // }
 
-        // Range the goal
-        targetVelocity = shooterSubsystem.calculateVelocity(robotTranslation.getDistance(targetTranslation));
-        targetHoodPos = shooterSubsystem.calculateHoodPos(robotTranslation.getDistance(targetTranslation));
+        // Get distance from hub and set shooter velocity & hood position
+        distanceToHub = robotPose.getTranslation().getDistance(hubPose.getTranslation());
+        targetVelocity = shooterSubsystem.calculateVelocity(distanceToHub);
+        targetHoodPos = shooterSubsystem.calculateHoodPos(distanceToHub);
 
         // shooterSubsystem.setVelocity(targetVelocity);
         // shooterSubsystem.moveHood(targetHoodPos);
 
-        // Aim to the goal
-        // delta = targetTranslation.minus(robotTranslation);
-        // rotationSpeed = headingController.calculate(robotPose.getRotation().getRadians(), targetAngle.getRadians());
-        // driveSubsystem.setControl(
-        //     drive.withVelocityX(0)
-        //     .withVelocityY(0)
-        //     .withRotationalRate(rotationSpeed)
-        // );
+        // Lock heading to the hub
+        deltaAngle = hubPose.getTranslation().minus(robotPose.getTranslation()); // Angle between the centers of the robot and hub
+        angleToHub = deltaAngle.getAngle().minus(robotPose.getRotation()); // Subtract robot angle from delta to get a target heading for PID
+        targetRotationSpeed = headingController.calculate(robotPose.getRotation().getRadians(), angleToHub.getRadians());
 
-        SmartDashboard.putNumber("Target Velocity:", targetVelocity);
-        SmartDashboard.putNumber("Target Hood Pos:", targetHoodPos);
-        SmartDashboard.putNumber("Rotation speed: ", rotationSpeed);
+        driveSubsystem.setControl(
+            drive.withVelocityX(0)
+            .withVelocityY(0)
+            .withRotationalRate(targetRotationSpeed)
+        );
+
+        // Debugging purposes
+        robotField.setRobotPose(robotPose);
+        hubField.setRobotPose(hubPose);
+
+        SmartDashboard.putData("Robot Position", robotField);
+        SmartDashboard.putData("Hub Position", hubField);
+        SmartDashboard.putNumber("Target velocity", targetVelocity);
+        SmartDashboard.putNumber("Target hood pos", targetHoodPos);
+        SmartDashboard.putNumber("Distance to hub", distanceToHub);
+        SmartDashboard.putNumber("Angle to hub", angleToHub.getDegrees());
+        SmartDashboard.putNumber("Target Rotation Speed (rad/s)", targetRotationSpeed);
         SmartDashboard.updateValues();
     }
 
@@ -104,10 +125,10 @@ public class ShootCommand extends Command {
         shooterSubsystem.stopShooter();
         transferSubsystem.stopTransfer();
 
-        // driveSubsystem.setControl(
-        //     drive.withVelocityX(0)
-        //     .withVelocityY(0)
-        //     .withRotationalRate(0)
-        // );
+        driveSubsystem.setControl(
+            drive.withVelocityX(0)
+            .withVelocityY(0)
+            .withRotationalRate(0)
+        );
     }
 }

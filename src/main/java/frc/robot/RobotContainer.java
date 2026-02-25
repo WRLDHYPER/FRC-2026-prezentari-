@@ -4,8 +4,6 @@ import static edu.wpi.first.units.Units.*;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.pathplanner.lib.auto.AutoBuilder;
-
-import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -71,22 +69,6 @@ public class RobotContainer {
 
         // Reset field centric
         driver.options().onTrue(drivetrain.runOnce(() -> drivetrain.seedFieldCentric()));
-
-        driver.cross().onTrue(
-            new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos))
-        );
-
-        driver.triangle().onTrue(
-            new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos))
-        );
-
-        driver.circle().onTrue(
-            new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed))
-        );
-
-        driver.square().onTrue(
-            new InstantCommand(() -> intakeSubsystem.stopIntake())
-        );
 
         driver.R1().onTrue(shootCommand);
     }

@@ -53,11 +53,11 @@ public class ShooterSubsystem extends SubsystemBase {
         hoodMotor.setControl(positionVoltageControl.withPosition(0));
     }
 
-    public static double calculateVelocity(double distanceMeters) {
+    public double calculateVelocity(double distanceMeters) {
         return ShooterConstants.velocityMap.get(distanceMeters);
     }
 
-    public static double calculateHoodPos(double distanceMeters) {
+    public double calculateHoodPos(double distanceMeters) {
         return ShooterConstants.hoodMap.get(distanceMeters);
     }
 

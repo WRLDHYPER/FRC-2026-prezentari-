@@ -1,9 +1,12 @@
 package frc.robot;
 
+import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.interpolation.InterpolatingDoubleTreeMap;
 
 public final class Constants {
     public static final String kCanBus = "ctre";
+    public static final Translation2d blueHubPose = new Translation2d(0, 0);
+    public static final Translation2d redHubPose = new Translation2d(0, 0);
 
     public final class IntakeConstants {
         public static final int kIntakeMotorID = 2;
@@ -15,8 +18,8 @@ public final class Constants {
         public static final double kEjectSpeed = -0.75;
 
         // Pivot positions
-        public static final double kStowedPos = 1.7;
-        public static final double kIntakePos = 1;
+        public static final double kStowedPos = 0.7;
+        public static final double kIntakePos = 0;
         public static final double kShakePos = 0.2;
     }
 

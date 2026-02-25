@@ -83,7 +83,7 @@ public class IntakeSubsystem extends SubsystemBase {
         intakeMotorConfig
             .idleMode(IdleMode.kCoast)
             .inverted(false)
-            .smartCurrentLimit(40);
+            .smartCurrentLimit(60);
 
         intakeMotor.configure(intakeMotorConfig, ResetMode.kNoResetSafeParameters, null);
     }

@@ -68,20 +68,25 @@ public final class Constants {
             = new InterpolatingDoubleTreeMap();    
 
         static {
-            velocityMap.put(0.5, 3000.0);
-            velocityMap.put(0.75, 3500.0);
-            velocityMap.put(1.0, 4000.0);
-            velocityMap.put(1.25, 4250.0);
-            velocityMap.put(1.5, 5000.0);
-            velocityMap.put(2.0, 5250.0);
-            velocityMap.put(2.5, 5400.0);
+            velocityMap.put(1.0, 0.55);
+            velocityMap.put(1.25, 0.55);
+            velocityMap.put(1.5, 0.6);
+            velocityMap.put(1.75, 0.6);
+            velocityMap.put(2.0, 0.65);
+            velocityMap.put(2.25, 0.65);
+            velocityMap.put(2.5, 0.67);
+            velocityMap.put(2.75, 0.7);
+            velocityMap.put(3.0, 0.7);
+            velocityMap.put(3.25, 0.65);
 
-            hoodMap.put(0.5, 0.1);
-            hoodMap.put(1.0, 0.2);
-            hoodMap.put(1.5, 0.25);
-            hoodMap.put(2.0, 0.3);
-            hoodMap.put(2.5, 0.4);
-            hoodMap.put(3.0, 0.5);
+            hoodMap.put(1.0, 0.45);
+            hoodMap.put(1.25, 0.7);
+            hoodMap.put(1.5, 0.5);
+            hoodMap.put(1.75, 0.65);
+            hoodMap.put(2.25, 0.75);
+            hoodMap.put(2.5, 0.69);
+            hoodMap.put(3.0, 0.85);
+            hoodMap.put(3.25, 0.92);
         }
     }
 }

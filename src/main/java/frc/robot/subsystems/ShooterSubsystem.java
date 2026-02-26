@@ -1,5 +1,7 @@
 package frc.robot.subsystems;
 
+import java.util.Map;
+
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -8,10 +10,15 @@ import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.revrobotics.spark.SparkClosedLoopController;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkBase.ControlType;
+import com.revrobotics.spark.SparkBase.PersistMode;
 import com.revrobotics.spark.SparkBase.ResetMode;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
+
+import edu.wpi.first.networktables.GenericEntry;
+import edu.wpi.first.wpilibj.shuffleboard.Shuffleboard;
+import edu.wpi.first.wpilibj.shuffleboard.ShuffleboardTab;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
@@ -25,6 +32,12 @@ public class ShooterSubsystem extends SubsystemBase {
 
     private SparkFlexConfig leftMotorConfig = new SparkFlexConfig();
     private SparkFlexConfig rightMotorConfig = new SparkFlexConfig();
+
+    ShuffleboardTab tab = Shuffleboard.getTab("Shooter");
+    GenericEntry power = tab.add("Power", 0.0)
+    .withWidget("Number Slider")
+    .withProperties(Map.of("min", 0.0, "max", 1.0))
+    .getEntry();
     
     SparkClosedLoopController velocityController = leftMotor.getClosedLoopController();
     private final PositionVoltage positionVoltageControl 
@@ -63,10 +76,10 @@ public class ShooterSubsystem extends SubsystemBase {
 
     @Override
     public void periodic() {
+        setPower(power.getDouble(0.0));
         SmartDashboard.putNumber("Shooter Setpoint: ", velocityController.getSetpoint());
         SmartDashboard.putNumber("Shooter Current: ", leftMotor.getOutputCurrent());
         SmartDashboard.putNumber("Hood Position: ", hoodMotor.getPosition().getValueAsDouble());
-        SmartDashboard.updateValues();
     }
 
     private void configureHoodMotor() {
@@ -96,7 +109,7 @@ public class ShooterSubsystem extends SubsystemBase {
     private void configureShooterMotors() {
         leftMotorConfig
             .idleMode(IdleMode.kCoast)
-            .inverted(false)
+            .inverted(true)
             .smartCurrentLimit(80);
 
         leftMotorConfig.closedLoop
@@ -106,11 +119,11 @@ public class ShooterSubsystem extends SubsystemBase {
 
         rightMotorConfig
             .idleMode(IdleMode.kCoast)
-            .inverted(false)
+            .inverted(true)
             .smartCurrentLimit(80)
             .follow(leftMotor.getDeviceId(), true);    
 
-        leftMotor.configure(leftMotorConfig, ResetMode.kNoResetSafeParameters, null);
-        rightMotor.configure(rightMotorConfig, ResetMode.kNoResetSafeParameters, null);
+        leftMotor.configure(leftMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
+        rightMotor.configure(rightMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     }
 }

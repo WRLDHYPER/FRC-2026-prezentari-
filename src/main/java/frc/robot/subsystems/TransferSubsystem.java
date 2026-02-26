@@ -1,6 +1,7 @@
 package frc.robot.subsystems;
 
 import com.revrobotics.spark.SparkFlex;
+import com.revrobotics.spark.SparkBase.PersistMode;
 import com.revrobotics.spark.SparkBase.ResetMode;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkFlexConfig;
@@ -41,16 +42,16 @@ public class TransferSubsystem extends SubsystemBase {
     private void configureTransferMotors() {
         spindexerMotorConfig
             .idleMode(IdleMode.kCoast)
-            .inverted(true)
+            .inverted(false)
             .smartCurrentLimit(40);
         
-        spindexerMotor.configure(spindexerMotorConfig, ResetMode.kNoResetSafeParameters, null);
+        spindexerMotor.configure(spindexerMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
 
         feederMotorConfig
             .idleMode(IdleMode.kCoast)
             .inverted(true)
             .smartCurrentLimit(40);
 
-        feederMotor.configure(feederMotorConfig, ResetMode.kNoResetSafeParameters, null);
+        feederMotor.configure(feederMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     }
 }

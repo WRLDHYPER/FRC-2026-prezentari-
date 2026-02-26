@@ -7,6 +7,7 @@ import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.revrobotics.spark.SparkFlex;
+import com.revrobotics.spark.SparkBase.PersistMode;
 import com.revrobotics.spark.SparkBase.ResetMode;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkFlexConfig;
@@ -51,7 +52,6 @@ public class IntakeSubsystem extends SubsystemBase {
         SmartDashboard.putNumber("Pivot CANcoder Pos: ", pivotCANcoder.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Intake speed: ", intakeMotor.getAppliedOutput());
         SmartDashboard.putNumber("Intake current: ", intakeMotor.getOutputCurrent());
-        SmartDashboard.updateValues();
     }
 
     private void configurePivotMotor() {
@@ -85,6 +85,6 @@ public class IntakeSubsystem extends SubsystemBase {
             .inverted(false)
             .smartCurrentLimit(60);
 
-        intakeMotor.configure(intakeMotorConfig, ResetMode.kNoResetSafeParameters, null);
+        intakeMotor.configure(intakeMotorConfig, ResetMode.kNoResetSafeParameters, PersistMode.kPersistParameters);
     }
 }

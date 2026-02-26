@@ -33,7 +33,6 @@ public class ClimbSubsystem extends SubsystemBase {
         SmartDashboard.putNumber("Climb leftMotor Pos: ", leftMotor.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Climb rightMotor Pos: ", rightMotor.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Climb leftMotor Current: ", leftMotor.getSupplyCurrent().getValueAsDouble());
-        SmartDashboard.updateValues();
     }
 
     private void configureClimbMotors() {

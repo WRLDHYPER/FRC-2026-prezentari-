@@ -12,7 +12,11 @@ import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.config.RobotConfig;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
+
+import edu.wpi.first.apriltag.AprilTagFieldLayout;
+import edu.wpi.first.apriltag.AprilTagFields;
 import edu.wpi.first.math.Matrix;
+import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
@@ -22,10 +26,13 @@ import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Notifier;
 import edu.wpi.first.wpilibj.RobotController;
+import edu.wpi.first.wpilibj.Timer;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Subsystem;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.generated.TunerConstants.TunerSwerveDrivetrain;
+import frc.robot.util.LimelightHelpers;
 
 /**
  * Class that extends the Phoenix 6 SwerveDrivetrain class and implements
@@ -35,6 +42,15 @@ import frc.robot.generated.TunerConstants.TunerSwerveDrivetrain;
  * https://v6.docs.ctr-electronics.com/en/stable/docs/tuner/tuner-swerve/index.html
  */
 public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Subsystem {
+    private final AprilTagFieldLayout layout =
+    AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark);
+
+    private final double fieldLength = layout.getFieldLength();
+    private final double fieldWidth = layout.getFieldWidth();
+
+    private boolean llOneValid = false;
+    private boolean llTwoValid = false;
+
     private static final double kSimLoopPeriod = 0.004; // 4 ms
     private Notifier m_simNotifier = null;
     private double m_lastSimTime;
@@ -276,6 +292,8 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
                 m_hasAppliedOperatorPerspective = true;
             });
         }
+
+        updateVision();
     }
 
     private void startSimThread() {
@@ -337,4 +355,198 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     public Optional<Pose2d> samplePoseAt(double timestampSeconds) {
         return super.samplePoseAt(Utils.fpgaToCurrentTime(timestampSeconds));
     }
+
+private boolean odometrySeeded = false;
+
+private void updateVision() {
+
+    var driveState = getState();
+    double headingDeg = driveState.Pose.getRotation().getDegrees();
+    double omega = driveState.Speeds.omegaRadiansPerSecond;
+
+    LimelightHelpers.SetRobotOrientation("limelight-one", headingDeg, 0, 0, 0, 0, 0);
+    LimelightHelpers.SetRobotOrientation("limelight-two", headingDeg, 0, 0, 0, 0, 0);
+
+    var ll1 = LimelightHelpers.getBotPoseEstimate_wpiBlue("limelight-one");
+    var ll2 = LimelightHelpers.getBotPoseEstimate_wpiBlue("limelight-two");
+
+    VisionCandidate bestCandidate = null;
+
+    bestCandidate = evaluateLimelight(ll1, omega, bestCandidate, driveState.Pose);
+    bestCandidate = evaluateLimelight(ll2, omega, bestCandidate, driveState.Pose);
+
+    if (bestCandidate != null) {
+        if (!odometrySeeded) {
+            // Only seed from high-confidence multi-tag readings
+            if (bestCandidate.tagCount >= 2 && bestCandidate.score >= 1.5) {
+                resetPose(bestCandidate.pose);
+                odometrySeeded = true;
+            }
+        } else {
+            addVisionMeasurement(
+                bestCandidate.pose,
+                bestCandidate.timestamp,
+                bestCandidate.stdDevs
+            );
+        }
+    }
+
+    // --------- SmartDashboard Logging ---------
+
+    SmartDashboard.putBoolean("Vision/Accepted", bestCandidate != null);
+    SmartDashboard.putBoolean("Vision/OdometrySeeded", odometrySeeded);
+
+    if (ll1 != null) {
+        SmartDashboard.putNumber("Vision/LL1_TagCount", ll1.tagCount);
+        SmartDashboard.putNumber("Vision/LL1_AvgDist", ll1.avgTagDist);
+        SmartDashboard.putNumber("Vision/LL1_LatencyMs",
+            (Timer.getFPGATimestamp() - ll1.timestampSeconds) * 1000);
+    }
+    if (ll2 != null) {
+        SmartDashboard.putNumber("Vision/LL2_TagCount", ll2.tagCount);
+        SmartDashboard.putNumber("Vision/LL2_AvgDist", ll2.avgTagDist);
+        SmartDashboard.putNumber("Vision/LL2_LatencyMs",
+            (Timer.getFPGATimestamp() - ll2.timestampSeconds) * 1000);
+    }
+
+    if (bestCandidate != null) {
+        SmartDashboard.putNumber("Vision/AcceptedScore", bestCandidate.score);
+        SmartDashboard.putNumber("Vision/DistFromCurrent",
+            bestCandidate.pose.getTranslation()
+                .getDistance(driveState.Pose.getTranslation()));
+    }
+}
+
+private VisionCandidate evaluateLimelight(
+    LimelightHelpers.PoseEstimate estimate,
+    double omega,
+    VisionCandidate currentBest,
+    Pose2d currentPose) {
+
+    if (estimate == null || estimate.tagCount == 0)
+        return currentBest;
+
+    // --------- Basic sanity checks ---------
+
+    Pose2d pose = estimate.pose;
+
+    if (!isPoseInsideField(pose))
+        return currentBest;
+
+    if (Math.abs(omega) > 2.0)   // Reject during aggressive rotation
+        return currentBest;
+
+    if (estimate.avgTagDist > 6.5)  // Too far = unreliable translation
+        return currentBest;
+
+    // Single-tag distance cap
+    if (estimate.tagCount == 1 && estimate.avgTagDist > 4.0)
+        return currentBest;
+
+    // Tighter ambiguity threshold for single-tag
+    if (estimate.rawFiducials != null
+            && estimate.rawFiducials.length > 0
+            && estimate.tagCount == 1
+            && estimate.rawFiducials[0].ambiguity > 0.10)
+        return currentBest;
+
+    // Standard ambiguity threshold for multi-tag
+    if (estimate.rawFiducials != null
+            && estimate.rawFiducials.length > 0
+            && estimate.tagCount >= 2
+            && estimate.rawFiducials[0].ambiguity > 0.25)
+        return currentBest;
+
+    // Plausibility gate - only active after odometry has been seeded
+    if (odometrySeeded) {
+        double distanceFromCurrent =
+            pose.getTranslation().getDistance(currentPose.getTranslation());
+        double maxPlausibleJump = (estimate.tagCount >= 2) ? 1.0 : 0.5;
+        if (distanceFromCurrent > maxPlausibleJump)
+            return currentBest;
+    }
+
+    // --------- Dynamic Standard Deviations ---------
+
+    double distanceFactor = estimate.avgTagDist;
+
+    double xyStdDev = 0.015 * distanceFactor;
+    double rotStdDev = 0.01 * distanceFactor;
+
+    // Multi-tag bonus
+    if (estimate.tagCount >= 2) {
+        xyStdDev *= 0.6;
+        rotStdDev *= 0.6;
+    }
+
+    // Single-tag: inflate std devs heavily, don't update rotation
+    if (estimate.tagCount == 1) {
+        xyStdDev *= 4.0;
+        rotStdDev = 9999.0;
+    }
+
+    // Clamp minimum trust floor
+    xyStdDev = Math.max(xyStdDev, 0.02);
+    rotStdDev = Math.max(rotStdDev, 0.01);
+
+    var stdDevs = VecBuilder.fill(xyStdDev, xyStdDev, rotStdDev);
+
+    // --------- Quality Scoring ---------
+
+    double score =
+            (estimate.tagCount * 2.0)
+            - (estimate.avgTagDist * 0.4)
+            - (getAmbiguityPenalty(estimate) * 3.0);
+
+    if (currentBest == null || score > currentBest.score) {
+        return new VisionCandidate(
+                pose,
+                estimate.timestampSeconds,
+                stdDevs,
+                score,
+                estimate.tagCount
+        );
+    }
+
+    return currentBest;
+}
+
+private boolean isPoseInsideField(Pose2d pose) {
+    return pose.getX() > 0.0
+            && pose.getX() < fieldLength
+            && pose.getY() > 0.0
+            && pose.getY() < fieldWidth;
+}
+
+private double getAmbiguityPenalty(LimelightHelpers.PoseEstimate estimate) {
+    if (estimate.rawFiducials == null || estimate.rawFiducials.length == 0)
+        return 0.0;
+
+    double worst = 0.0;
+    for (var f : estimate.rawFiducials) {
+        worst = Math.max(worst, f.ambiguity);
+    }
+    return worst;
+}
+
+private static class VisionCandidate {
+    public final Pose2d pose;
+    public final double timestamp;
+    public final Matrix<N3, N1> stdDevs;
+    public final double score;
+    public final int tagCount;
+
+    public VisionCandidate(
+            Pose2d pose,
+            double timestamp,
+            Matrix<N3, N1> stdDevs,
+            double score,
+            int tagCount) {
+        this.pose = pose;
+        this.timestamp = timestamp;
+        this.stdDevs = stdDevs;
+        this.score = score;
+        this.tagCount = tagCount;
+    }
+}
 }

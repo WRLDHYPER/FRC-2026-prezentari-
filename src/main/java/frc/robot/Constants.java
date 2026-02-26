@@ -9,6 +9,12 @@ public final class Constants {
     public static final Pose2d blueHubPose = new Pose2d(4.625, 4, new Rotation2d(0));
     public static final Pose2d redHubPose = new Pose2d(11.915, 4, new Rotation2d(0));
 
+    public final class ShootCommandConstants {
+        public static final double kHeadingkP = 5.0;
+        public static final double kHeadingkI = 0.0;
+        public static final double kHeadingkD = 0.0;
+    }
+
     public final class IntakeConstants {
         public static final int kIntakeMotorID = 2;
         public static final int kPivotMotorID = 2;

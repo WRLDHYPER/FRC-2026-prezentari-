@@ -4,6 +4,9 @@ import static edu.wpi.first.units.Units.*;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.pathplanner.lib.auto.AutoBuilder;
+
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -70,7 +73,10 @@ public class RobotContainer {
         // Reset field centric
         driver.options().onTrue(drivetrain.runOnce(() -> drivetrain.seedFieldCentric()));
 
-        driver.R1().onTrue(shootCommand);
+        driver.R1().whileTrue(shootCommand);
+        driver.L1().onTrue(
+            new InstantCommand(() -> drivetrain.resetPose(new Pose2d(3.6, 4.025, new Rotation2d(0))))
+        );
     }
 
     public Command getAutonomousCommand() {

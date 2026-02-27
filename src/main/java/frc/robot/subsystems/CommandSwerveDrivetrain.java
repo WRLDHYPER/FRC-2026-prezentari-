@@ -12,7 +12,6 @@ import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.config.RobotConfig;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
-
 import edu.wpi.first.apriltag.AprilTagFieldLayout;
 import edu.wpi.first.apriltag.AprilTagFields;
 import edu.wpi.first.math.Matrix;
@@ -44,12 +43,8 @@ import frc.robot.util.LimelightHelpers;
 public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Subsystem {
     private final AprilTagFieldLayout layout =
     AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark);
-
     private final double fieldLength = layout.getFieldLength();
     private final double fieldWidth = layout.getFieldWidth();
-
-    private boolean llOneValid = false;
-    private boolean llTwoValid = false;
 
     private static final double kSimLoopPeriod = 0.004; // 4 ms
     private Notifier m_simNotifier = null;
@@ -356,7 +351,9 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         return super.samplePoseAt(Utils.fpgaToCurrentTime(timestampSeconds));
     }
 
-private boolean odometrySeeded = false;
+    private boolean odometrySeeded = false;
+private double lastAcceptedVisionTimestamp = 0.0;
+private static final double VISION_STALE_SECONDS = 2.0;
 
 private void updateVision() {
 
@@ -381,13 +378,25 @@ private void updateVision() {
             if (bestCandidate.tagCount >= 2 && bestCandidate.score >= 1.5) {
                 resetPose(bestCandidate.pose);
                 odometrySeeded = true;
+                lastAcceptedVisionTimestamp = Timer.getFPGATimestamp();
             }
         } else {
-            addVisionMeasurement(
-                bestCandidate.pose,
-                bestCandidate.timestamp,
-                bestCandidate.stdDevs
-            );
+            double timeSinceLastVision = Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp;
+            boolean visionStale = timeSinceLastVision > VISION_STALE_SECONDS;
+
+            // If vision was stale and we have a high-confidence multi-tag fix, hard reset
+            // rather than trying to slowly fuse a large error
+            if (visionStale && bestCandidate.tagCount >= 2 && bestCandidate.score >= 1.5) {
+                resetPose(bestCandidate.pose);
+            } else {
+                addVisionMeasurement(
+                    bestCandidate.pose,
+                    bestCandidate.timestamp,
+                    bestCandidate.stdDevs
+                );
+            }
+
+            lastAcceptedVisionTimestamp = Timer.getFPGATimestamp();
         }
     }
 
@@ -395,6 +404,10 @@ private void updateVision() {
 
     SmartDashboard.putBoolean("Vision/Accepted", bestCandidate != null);
     SmartDashboard.putBoolean("Vision/OdometrySeeded", odometrySeeded);
+    SmartDashboard.putNumber("Vision/TimeSinceLastVision",
+        Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp);
+    SmartDashboard.putBoolean("Vision/VisionStale",
+        (Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp) > VISION_STALE_SECONDS);
 
     if (ll1 != null) {
         SmartDashboard.putNumber("Vision/LL1_TagCount", ll1.tagCount);
@@ -423,47 +436,76 @@ private VisionCandidate evaluateLimelight(
     VisionCandidate currentBest,
     Pose2d currentPose) {
 
-    if (estimate == null || estimate.tagCount == 0)
+    if (estimate == null || estimate.tagCount == 0) {
+        SmartDashboard.putString("Vision/RejectionReason", "Null or no tags");
         return currentBest;
+    }
 
     // --------- Basic sanity checks ---------
 
     Pose2d pose = estimate.pose;
 
-    if (!isPoseInsideField(pose))
+    if (!isPoseInsideField(pose)) {
+        SmartDashboard.putString("Vision/RejectionReason", "Outside field bounds");
         return currentBest;
+    }
 
-    if (Math.abs(omega) > 2.0)   // Reject during aggressive rotation
+    if (Math.abs(omega) > 2.0) {
+        SmartDashboard.putString("Vision/RejectionReason", "Rotating too fast");
         return currentBest;
+    }
 
-    if (estimate.avgTagDist > 6.5)  // Too far = unreliable translation
+    if (estimate.avgTagDist > 6.5) {
+        SmartDashboard.putString("Vision/RejectionReason", "Tag too far (multi)");
         return currentBest;
+    }
 
     // Single-tag distance cap
-    if (estimate.tagCount == 1 && estimate.avgTagDist > 4.0)
+    if (estimate.tagCount == 1 && estimate.avgTagDist > 4.0) {
+        SmartDashboard.putString("Vision/RejectionReason", "Tag too far (single)");
         return currentBest;
+    }
 
     // Tighter ambiguity threshold for single-tag
     if (estimate.rawFiducials != null
             && estimate.rawFiducials.length > 0
             && estimate.tagCount == 1
-            && estimate.rawFiducials[0].ambiguity > 0.10)
+            && estimate.rawFiducials[0].ambiguity > 0.10) {
+        SmartDashboard.putString("Vision/RejectionReason", "Ambiguity too high (single)");
         return currentBest;
+    }
 
     // Standard ambiguity threshold for multi-tag
     if (estimate.rawFiducials != null
             && estimate.rawFiducials.length > 0
             && estimate.tagCount >= 2
-            && estimate.rawFiducials[0].ambiguity > 0.25)
+            && estimate.rawFiducials[0].ambiguity > 0.25) {
+        SmartDashboard.putString("Vision/RejectionReason", "Ambiguity too high (multi)");
         return currentBest;
+    }
 
     // Plausibility gate - only active after odometry has been seeded
     if (odometrySeeded) {
+        double timeSinceLastVision = Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp;
+        boolean visionStale = timeSinceLastVision > VISION_STALE_SECONDS;
+
         double distanceFromCurrent =
             pose.getTranslation().getDistance(currentPose.getTranslation());
+
         double maxPlausibleJump = (estimate.tagCount >= 2) ? 1.0 : 0.5;
-        if (distanceFromCurrent > maxPlausibleJump)
+
+        if (!visionStale && distanceFromCurrent > maxPlausibleJump) {
+            SmartDashboard.putString("Vision/RejectionReason",
+                "Plausibility gate (dist=" + String.format("%.2f", distanceFromCurrent) + "m)");
             return currentBest;
+        }
+
+        // Even when stale, don't accept single-tag wild jumps
+        if (visionStale && estimate.tagCount == 1 && distanceFromCurrent > 2.0) {
+            SmartDashboard.putString("Vision/RejectionReason",
+                "Stale single-tag jump too large (dist=" + String.format("%.2f", distanceFromCurrent) + "m)");
+            return currentBest;
+        }
     }
 
     // --------- Dynamic Standard Deviations ---------
@@ -499,6 +541,7 @@ private VisionCandidate evaluateLimelight(
             - (getAmbiguityPenalty(estimate) * 3.0);
 
     if (currentBest == null || score > currentBest.score) {
+        SmartDashboard.putString("Vision/RejectionReason", "Accepted");
         return new VisionCandidate(
                 pose,
                 estimate.timestampSeconds,

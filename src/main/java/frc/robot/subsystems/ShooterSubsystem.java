@@ -1,7 +1,6 @@
 package frc.robot.subsystems;
 
 import java.util.Map;
-
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -15,7 +14,6 @@ import com.revrobotics.spark.SparkBase.ResetMode;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
-
 import edu.wpi.first.networktables.GenericEntry;
 import edu.wpi.first.wpilibj.shuffleboard.Shuffleboard;
 import edu.wpi.first.wpilibj.shuffleboard.ShuffleboardTab;
@@ -33,13 +31,17 @@ public class ShooterSubsystem extends SubsystemBase {
     private SparkFlexConfig leftMotorConfig = new SparkFlexConfig();
     private SparkFlexConfig rightMotorConfig = new SparkFlexConfig();
 
-    ShuffleboardTab tab = Shuffleboard.getTab("Shooter");
-    GenericEntry power = tab.add("Power", 0.0)
-    .withWidget("Number Slider")
-    .withProperties(Map.of("min", 0.0, "max", 1.0))
-    .getEntry();
+    private boolean isHoodHoming = false;
+    private static final double homingSpeed = -0.1;
+    private static final double homingCurrentThreshold = 5;
+
+    // // Dashboard manual testing
+    // ShuffleboardTab tab = Shuffleboard.getTab("Shooter");
+    // GenericEntry voltage = tab.add("Voltage", 0.0)
+    // .withWidget("Number Slider")
+    // .withProperties(Map.of("min", 0.0, "max", 12.0))
+    // .getEntry();
     
-    SparkClosedLoopController velocityController = leftMotor.getClosedLoopController();
     private final PositionVoltage positionVoltageControl 
     = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
 
@@ -48,38 +50,52 @@ public class ShooterSubsystem extends SubsystemBase {
         configureShooterMotors();
     }
 
-    public void setVelocity(double velocity) {
-        velocityController.setSetpoint(velocity, ControlType.kVelocity);
+    public void setVoltage(double voltage) {
+        leftMotor.setVoltage(voltage);
     }
 
     public void moveHood(double position) {
         hoodMotor.setControl(positionVoltageControl.withPosition(position));
     }
 
-    public void setPower(double speed) {
-        leftMotor.set(speed);
-    }
-
     public void stopShooter() {
-        leftMotor.set(0);
-        velocityController.setSetpoint(0, ControlType.kVelocity);
+        leftMotor.setVoltage(0);
         hoodMotor.setControl(positionVoltageControl.withPosition(0));
     }
 
-    public double calculateVelocity(double distanceMeters) {
-        return ShooterConstants.velocityMap.get(distanceMeters);
+    public double calculateShotVoltage(double distanceMeters) {
+        return ShooterConstants.voltageMap.get(distanceMeters);
     }
 
     public double calculateHoodPos(double distanceMeters) {
         return ShooterConstants.hoodMap.get(distanceMeters);
     }
 
+    public void resetHoodPos() {
+        isHoodHoming = true;
+    }
+
     @Override
     public void periodic() {
-        setPower(power.getDouble(0.0));
-        SmartDashboard.putNumber("Shooter Setpoint: ", velocityController.getSetpoint());
-        SmartDashboard.putNumber("Shooter Current: ", leftMotor.getOutputCurrent());
-        SmartDashboard.putNumber("Hood Position: ", hoodMotor.getPosition().getValueAsDouble());
+        // Hood homing routine
+        if (isHoodHoming) {
+            double current = hoodMotor.getStatorCurrent().getValueAsDouble();
+            SmartDashboard.putNumber("Shooter/Hood Homing Current", current);
+
+            if (current >= homingCurrentThreshold) {
+                hoodMotor.stopMotor();
+                isHoodHoming = false;
+                hoodMotor.setPosition(0);
+            } else {
+                hoodMotor.set(homingSpeed);
+            }
+        }   
+
+        // setVoltage(voltage.getDouble(0.0)); // Dashboard manual testing
+
+        SmartDashboard.putNumber("Shooter/Shooter Output", leftMotor.getAppliedOutput());
+        SmartDashboard.putNumber("Shooter/Shooter Current", leftMotor.getOutputCurrent());
+        SmartDashboard.putNumber("Shooter/Hood Position", hoodMotor.getPosition().getValueAsDouble());
     }
 
     private void configureHoodMotor() {
@@ -111,11 +127,6 @@ public class ShooterSubsystem extends SubsystemBase {
             .idleMode(IdleMode.kCoast)
             .inverted(true)
             .smartCurrentLimit(80);
-
-        leftMotorConfig.closedLoop
-            .p(0)
-            .i(0)
-            .d(0);
 
         rightMotorConfig
             .idleMode(IdleMode.kCoast)

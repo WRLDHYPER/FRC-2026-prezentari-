@@ -1,6 +1,6 @@
 package frc.robot.commands;
 
-import java.util.Map;
+import java.util.function.DoubleSupplier;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import edu.wpi.first.math.MathUtil;
@@ -8,16 +8,14 @@ import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.networktables.GenericEntry;
 import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj.shuffleboard.Shuffleboard;
-import edu.wpi.first.wpilibj.shuffleboard.ShuffleboardTab;
-import edu.wpi.first.wpilibj.smartdashboard.Field2d;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.Constants;
 import frc.robot.Constants.IntakeConstants;
 import frc.robot.Constants.ShootCommandConstants;
+import frc.robot.Constants.TransferConstants;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
 import frc.robot.subsystems.IntakeSubsystem;
 import frc.robot.subsystems.ShooterSubsystem;
@@ -38,60 +36,50 @@ public class ShootCommand extends Command {
     private Pose2d hubPose;
     private Translation2d deltaAngle;
     private double distanceToHub;
-    private double targetVelocity;
+    private double targetVoltage;
     private double targetHoodPos; 
     private double targetRotationSpeed;
     private Rotation2d targetHeading;
-    private Field2d robotField = new Field2d();
-    private Field2d hubField = new Field2d();
     
     private PIDController headingController 
     = new PIDController(ShootCommandConstants.kHeadingkP, ShootCommandConstants.kHeadingkI, ShootCommandConstants.kHeadingkD);
-    // For PID live tunning
-    ShuffleboardTab tab = Shuffleboard.getTab("Shooter");
-    GenericEntry kPEntry = tab.add("Heading kP", ShootCommandConstants.kHeadingkP)
-        .withWidget("Number Slider")
-        .withProperties(Map.of("min", 0.0, "max", 10.0))
-        .getEntry();
-    GenericEntry kIEntry = tab.add("Heading kI", ShootCommandConstants.kHeadingkI)
-        .withWidget("Number Slider")
-        .withProperties(Map.of("min", 0.0, "max", 10.0))
-        .getEntry();
-    GenericEntry kDEntry = tab.add("Heading kD", ShootCommandConstants.kHeadingkD)
-        .withWidget("Number Slider")
-        .withProperties(Map.of("min", 0.0, "max", 10.0))
-        .getEntry();
 
     private boolean intakeUp = false;
     private double lastToggleTime = 0;
-    private String allianceColor;
     private double now;
+    private double xSpeedLimiter = 0.75;
+    private double ySpeedLimiter = 0.75;
+    private DoubleSupplier xSpeed, ySpeed;
 
     public ShootCommand(ShooterSubsystem shooterSubsystem, TransferSubsystem transferSubsystem, 
-    IntakeSubsystem intakeSubsystem, CommandSwerveDrivetrain driveSubsystem, String allianceColor) {
+    IntakeSubsystem intakeSubsystem, CommandSwerveDrivetrain driveSubsystem,
+    DoubleSupplier xSpeed, DoubleSupplier ySpeed) {
         this.shooterSubsystem = shooterSubsystem;
         this.transferSubsystem = transferSubsystem;
         this.intakeSubsystem = intakeSubsystem;
         this.driveSubsystem = driveSubsystem;
-        this.allianceColor = allianceColor;
+        this.xSpeed = xSpeed;
+        this.ySpeed = ySpeed;
         addRequirements(shooterSubsystem, transferSubsystem, intakeSubsystem, driveSubsystem);
     }
 
     @Override
     public void initialize() {
-
-        if (allianceColor.equals("red"))
-            hubPose = Constants.redHubPose;
-        else hubPose = Constants.blueHubPose;
+        var alliance = DriverStation.getAlliance();
+        
+        if (alliance.isPresent()) {
+            hubPose = alliance.get() == DriverStation.Alliance.Red 
+            ? Constants.kRedHubPose 
+            : Constants.kBlueHubPose;
+    }
 
         headingController.enableContinuousInput(-Math.PI, Math.PI);
-        headingController.setTolerance(Math.toRadians(1.5));
+        headingController.setTolerance(Math.toRadians(0.5));
         targetRotationSpeed = MathUtil.clamp(targetRotationSpeed, -3.0, 3.0);
     }
 
     @Override
     public void execute() {
-
         robotPose = driveSubsystem.getState().Pose;
 
         // // Shake intake to prevent jamming
@@ -101,26 +89,18 @@ public class ShootCommand extends Command {
         //     intakeUp = !intakeUp;
         //     lastToggleTime = now;
             
-        // if (intakeUp)
-        //     intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos);
-        // else
-        //     intakeSubsystem.pivotIntake(IntakeConstants.kShakePos);
+        //     if (intakeUp)
+        //         intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos);
+        //     else
+        //         intakeSubsystem.pivotIntake(IntakeConstants.kShakePos);
         // }
 
-        // Get distance from hub and set shooter velocity & hood position
+        // Get distance from hub and set shooter velocity & hood position accordingly
         distanceToHub = robotPose.getTranslation().getDistance(hubPose.getTranslation());
-        targetVelocity = shooterSubsystem.calculateVelocity(distanceToHub);
+        targetVoltage = shooterSubsystem.calculateShotVoltage(distanceToHub);
         targetHoodPos = shooterSubsystem.calculateHoodPos(distanceToHub);
-
-        // shooterSubsystem.setVelocity(targetVelocity);
-        // shooterSubsystem.moveHood(targetHoodPos);
-
-        // For live PID tunning
-        headingController.setPID(
-            kPEntry.getDouble(0.0),
-            kIEntry.getDouble(0.0),
-            kDEntry.getDouble(0.0)
-        );
+        shooterSubsystem.setVoltage(targetVoltage);
+        shooterSubsystem.moveHood(targetHoodPos);
 
         // Lock heading to the hub
         deltaAngle = hubPose.getTranslation().minus(robotPose.getTranslation());
@@ -129,25 +109,20 @@ public class ShootCommand extends Command {
 
         if (headingController.atSetpoint()) {
             targetRotationSpeed = 0;
+            transferSubsystem.runTransfer(TransferConstants.kSpindexerSpeed, TransferConstants.kFeederSpeed);
         }
 
         driveSubsystem.setControl(
-            drive.withVelocityX(0)
-            .withVelocityY(0)
+            drive.withVelocityX(xSpeed.getAsDouble() * xSpeedLimiter)
+            .withVelocityY(ySpeed.getAsDouble() * ySpeedLimiter)
             .withRotationalRate(targetRotationSpeed)
         );
 
-        // Debugging purposes
-        robotField.setRobotPose(robotPose);
-        hubField.setRobotPose(hubPose);
-
-        SmartDashboard.putData("Robot Position", robotField);
-        SmartDashboard.putData("Hub Position", hubField);
-        SmartDashboard.putNumber("Target velocity", targetVelocity);
-        SmartDashboard.putNumber("Target hood pos", targetHoodPos);
-        SmartDashboard.putNumber("Distance to hub", distanceToHub);
-        SmartDashboard.putNumber("Angle to hub", targetHeading.getDegrees() - robotPose.getRotation().getDegrees());
-        SmartDashboard.putNumber("Target Rotation Speed (rads)", targetRotationSpeed);
+        SmartDashboard.putNumber("ShootCommand/Target voltage", targetVoltage);
+        SmartDashboard.putNumber("ShootCommand/Target hood pos", targetHoodPos);
+        SmartDashboard.putNumber("ShootCommand/Distance to hub", distanceToHub);
+        SmartDashboard.putNumber("ShootCommand/Angle to hub", targetHeading.getDegrees() - robotPose.getRotation().getDegrees());
+        SmartDashboard.putNumber("ShootCommand/Target Rotation Speed (rads)", targetRotationSpeed);
     }
 
     @Override

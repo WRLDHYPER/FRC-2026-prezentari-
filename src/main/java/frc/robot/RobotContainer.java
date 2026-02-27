@@ -5,16 +5,16 @@ import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.commands.FollowPathCommand;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
+import edu.wpi.first.wpilibj2.command.SequentialCommandGroup;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
+import frc.robot.Constants.IntakeConstants;
+import frc.robot.Constants.TransferConstants;
 import frc.robot.commands.ShootCommand;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.ClimbSubsystem;
@@ -24,25 +24,26 @@ import frc.robot.subsystems.ShooterSubsystem;
 import frc.robot.subsystems.TransferSubsystem;
 
 public class RobotContainer {
-    private double MaxSpeed = 1.0 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond);
+    private double MaxSpeed = 0.95 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond);
     private double MaxAngularRate = RotationsPerSecond.of(1).in(RadiansPerSecond);
 
-    private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
-            .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
-            .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
-
-    private final Telemetry logger = new Telemetry(MaxSpeed);
-
     private final CommandPS5Controller driver = new CommandPS5Controller(0);
+    // private final CommandPS5Controller operator = new CommandPS5Controller(1);
 
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
     public final IntakeSubsystem intakeSubsystem = new IntakeSubsystem();
     public final TransferSubsystem transferSubsystem = new TransferSubsystem();
     public final ShooterSubsystem shooterSubsystem = new ShooterSubsystem();
     public final ClimbSubsystem climbSubsystem = new ClimbSubsystem();
-
     public final ShootCommand shootCommand 
-    = new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem, drivetrain, DriverStation.getAlliance().toString());
+    = new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem, 
+    drivetrain, () -> -driver.getLeftY(), () -> -driver.getLeftX());
+
+    private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
+        .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
+        .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
+
+    private final Telemetry logger = new Telemetry(MaxSpeed);
 
     private final SendableChooser<Command> autoChooser;
 
@@ -57,7 +58,6 @@ public class RobotContainer {
     }
 
     private void configureBindings() {
-
         drivetrain.setDefaultCommand(
             drivetrain.applyRequest(() ->
                 drive.withVelocityX(-driver.getLeftY() * MaxSpeed)
@@ -72,10 +72,38 @@ public class RobotContainer {
             drivetrain.applyRequest(() -> idle).ignoringDisable(true)
         );
 
+        drivetrain.registerTelemetry(logger::telemeterize);
+
+        // ---- Driver bindings ----
+        // Start and pivot intake
+        driver.cross().onTrue(
+            new SequentialCommandGroup(
+                new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed)),
+                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos))
+            )
+        );
+
+        // Stop intake
+        driver.circle().onTrue(new InstantCommand(() -> intakeSubsystem.stopIntake()));
+        
+        // Stop and stow intake
+        driver.triangle().onTrue(
+            new SequentialCommandGroup(
+                new InstantCommand(() -> intakeSubsystem.stopIntake()),
+                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos))
+            )
+        );
+
+        // Automated shooting command
+        driver.R1().whileTrue(shootCommand);
+
+        // Reset hood position
+        driver.create().onTrue(new InstantCommand(() -> shooterSubsystem.resetHoodPos()));
+
         // Reset field centric
         driver.options().onTrue(drivetrain.runOnce(() -> drivetrain.seedFieldCentric()));
 
-        drivetrain.registerTelemetry(logger::telemeterize);
+        // ---- Operator bindings ----
     }
 
     public Command getAutonomousCommand() {

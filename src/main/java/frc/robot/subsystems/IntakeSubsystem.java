@@ -34,10 +34,6 @@ public class IntakeSubsystem extends SubsystemBase {
         configureIntakeMotor();
     }
 
-    public void pivotIntake(double position) {
-        pivotMotor.setControl(positionVoltageControl.withPosition(position));
-    }
-
     public void runIntake(double speed) {
         intakeMotor.set(speed);
     }
@@ -46,12 +42,16 @@ public class IntakeSubsystem extends SubsystemBase {
         intakeMotor.set(0);
     }
 
+    public void pivotIntake(double position) {
+        pivotMotor.setControl(positionVoltageControl.withPosition(position));
+    }
+
     @Override
     public void periodic() {
-        SmartDashboard.putNumber("Pivot Motor Pos: ", pivotMotor.getPosition().getValueAsDouble());
-        SmartDashboard.putNumber("Pivot CANcoder Pos: ", pivotCANcoder.getPosition().getValueAsDouble());
-        SmartDashboard.putNumber("Intake speed: ", intakeMotor.getAppliedOutput());
-        SmartDashboard.putNumber("Intake current: ", intakeMotor.getOutputCurrent());
+        SmartDashboard.putNumber("Intake/Pivot Motor Pos", pivotMotor.getPosition().getValueAsDouble());
+        SmartDashboard.putNumber("Intake/Pivot CANcoder Pos", pivotCANcoder.getPosition().getValueAsDouble());
+        SmartDashboard.putNumber("Intake/Intake Speed", intakeMotor.getAppliedOutput());
+        SmartDashboard.putNumber("Intake/Intake Current", intakeMotor.getOutputCurrent());
     }
 
     private void configurePivotMotor() {

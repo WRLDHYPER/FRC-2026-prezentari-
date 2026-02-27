@@ -21,9 +21,9 @@ public class TransferSubsystem extends SubsystemBase {
         configureTransferMotors();
     }
 
-    public void runTransfer(double speed) {
-        spindexerMotor.set(speed);
-        feederMotor.set(speed);
+    public void runTransfer(double spindexerPow, double feederPow) {
+        spindexerMotor.set(spindexerPow);
+        feederMotor.set(feederPow);
     }
 
     public void runSpindexer(double speed) {
@@ -39,10 +39,13 @@ public class TransferSubsystem extends SubsystemBase {
         feederMotor.set(0);
     }
 
+    @Override
+    public void periodic() {}
+
     private void configureTransferMotors() {
         spindexerMotorConfig
             .idleMode(IdleMode.kCoast)
-            .inverted(false)
+            .inverted(true)
             .smartCurrentLimit(40);
         
         spindexerMotor.configure(spindexerMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);

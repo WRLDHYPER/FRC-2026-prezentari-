@@ -7,7 +7,19 @@
         {
           "type": "path",
           "data": {
-            "pathName": "1. Start"
+            "pathName": "1. Start and go to center"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "2. Return to shoot"
+          }
+        },
+        {
+          "type": "wait",
+          "data": {
+            "waitTime": 5.0
           }
         }
       ]

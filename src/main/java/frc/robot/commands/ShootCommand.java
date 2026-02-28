@@ -8,8 +8,8 @@ import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.Constants;
@@ -40,16 +40,13 @@ public class ShootCommand extends Command {
     private double targetHoodPos; 
     private double targetRotationSpeed;
     private Rotation2d targetHeading;
-    
-    private PIDController headingController 
-    = new PIDController(ShootCommandConstants.kHeadingkP, ShootCommandConstants.kHeadingkI, ShootCommandConstants.kHeadingkD);
-
-    private boolean intakeUp = false;
-    private double lastToggleTime = 0;
-    private double now;
     private double xSpeedLimiter = 0.75;
     private double ySpeedLimiter = 0.75;
     private DoubleSupplier xSpeed, ySpeed;
+    private Field2d hubField = new Field2d();
+    
+    private PIDController headingController 
+    = new PIDController(ShootCommandConstants.kHeadingkP, ShootCommandConstants.kHeadingkI, ShootCommandConstants.kHeadingkD);
 
     public ShootCommand(ShooterSubsystem shooterSubsystem, TransferSubsystem transferSubsystem, 
     IntakeSubsystem intakeSubsystem, CommandSwerveDrivetrain driveSubsystem,
@@ -71,29 +68,18 @@ public class ShootCommand extends Command {
             hubPose = alliance.get() == DriverStation.Alliance.Red 
             ? Constants.kRedHubPose 
             : Constants.kBlueHubPose;
-    }
+        }
+
+        hubField.setRobotPose(hubPose);
 
         headingController.enableContinuousInput(-Math.PI, Math.PI);
-        headingController.setTolerance(Math.toRadians(0.5));
+        headingController.setTolerance(Math.toRadians(1.5));
         targetRotationSpeed = MathUtil.clamp(targetRotationSpeed, -3.0, 3.0);
     }
 
     @Override
     public void execute() {
         robotPose = driveSubsystem.getState().Pose;
-
-        // // Shake intake to prevent jamming
-        // now = Timer.getFPGATimestamp();
-
-        // if (now - lastToggleTime >= 0.5) {
-        //     intakeUp = !intakeUp;
-        //     lastToggleTime = now;
-            
-        //     if (intakeUp)
-        //         intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos);
-        //     else
-        //         intakeSubsystem.pivotIntake(IntakeConstants.kShakePos);
-        // }
 
         // Get distance from hub and set shooter velocity & hood position accordingly
         distanceToHub = robotPose.getTranslation().getDistance(hubPose.getTranslation());
@@ -118,6 +104,7 @@ public class ShootCommand extends Command {
             .withRotationalRate(targetRotationSpeed)
         );
 
+        SmartDashboard.putData("Hub Pose", hubField);
         SmartDashboard.putNumber("ShootCommand/Target voltage", targetVoltage);
         SmartDashboard.putNumber("ShootCommand/Target hood pos", targetHoodPos);
         SmartDashboard.putNumber("ShootCommand/Distance to hub", distanceToHub);

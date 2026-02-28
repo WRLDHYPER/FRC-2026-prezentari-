@@ -6,8 +6,8 @@ import edu.wpi.first.math.interpolation.InterpolatingDoubleTreeMap;
 
 public final class Constants {
     public static final String kCanBus = "ctre";
-    public static final Pose2d kBlueHubPose = new Pose2d(4.625, 4.115, new Rotation2d(0));
-    public static final Pose2d kRedHubPose = new Pose2d(11.975, 4.115, new Rotation2d(0));
+    public static final Pose2d kBlueHubPose = new Pose2d(4.6, 4.05, new Rotation2d(0));
+    public static final Pose2d kRedHubPose = new Pose2d(11.9, 4.05, new Rotation2d(0));
 
     public final class ShootCommandConstants {
         public static final double kHeadingkP = 5.0;
@@ -21,8 +21,8 @@ public final class Constants {
         public static final int kCANcoderID = 1;
 
         // Intake speeds
-        public static final double kCollectSpeed = 0.75;
-        public static final double kEjectSpeed = -0.75;
+        public static final double kCollectSpeed = 0.7;
+        public static final double kEjectSpeed = -0.7;
 
         // Pivot positions
         public static final double kStowedPos = 0.7;
@@ -45,7 +45,7 @@ public final class Constants {
         public static final int kFeederMotorID = 3;
 
         // Transfer speeds
-        public static final double kSpindexerSpeed = 0.60;
+        public static final double kSpindexerSpeed = 0.65;
         public static final double kFeederSpeed = 1;
     }
 

@@ -9,10 +9,11 @@ public final class Constants {
     public static final Pose2d kBlueHubPose = new Pose2d(4.6, 4.05, new Rotation2d(0));
     public static final Pose2d kRedHubPose = new Pose2d(11.9, 4.05, new Rotation2d(0));
 
-    public final class ShootCommandConstants {
-        public static final double kHeadingkP = 5.0;
-        public static final double kHeadingkI = 0.0;
-        public static final double kHeadingkD = 0.0;
+    public final class HeadingPIDConstants {
+        // Heading rotation PID
+        public static final double kP = 5.0;
+        public static final double kI = 0.0;
+        public static final double kD = 0.0;
     }
 
     public final class IntakeConstants {
@@ -25,9 +26,11 @@ public final class Constants {
         public static final double kEjectSpeed = -0.7;
 
         // Pivot positions
-        public static final double kStowedPos = 0.7;
-        public static final double kIntakePos = 0;
-        public static final double kShakePos = 0.2;
+        public static final double kStowedPos = 24;
+        public static final double kIntakePos = 0.1;
+
+        // Motor to CANCoder ratio
+        public static final double kMotorToCoderRatio = 37.5;
     }
 
     public final class ClimbConstants {
@@ -68,37 +71,39 @@ public final class Constants {
             = new InterpolatingDoubleTreeMap();    
 
         static {
-            voltageMap.put(1.0, 6.0);
-            voltageMap.put(1.25, 6.0);
-            voltageMap.put(1.5, 6.1);
+            voltageMap.put(1.2, 6.1);
+            voltageMap.put(1.3, 6.1);
+            voltageMap.put(1.5, 6.2);
             voltageMap.put(1.75, 6.1);
             voltageMap.put(2.0, 6.2);
             voltageMap.put(2.25, 6.2);
-            voltageMap.put(2.5, 6.35);
-            voltageMap.put(2.75, 6.35);
+            voltageMap.put(2.5, 6.4);
+            voltageMap.put(2.75, 6.4);
             voltageMap.put(3.0, 6.4);
-            voltageMap.put(3.5, 6.55);
+            voltageMap.put(3.25, 6.5);
+            voltageMap.put(3.5, 6.5);
+            voltageMap.put(3.75, 6.5);
             voltageMap.put(4.0, 6.7);
+            voltageMap.put(4.25, 6.7);
             voltageMap.put(4.5, 6.9);
             voltageMap.put(5.0, 7.2);
-            voltageMap.put(5.5, 7.4);
-            voltageMap.put(6.0, 7.6);
 
-            hoodMap.put(1.0, 0.7);
-            hoodMap.put(1.25, 0.85);
-            hoodMap.put(1.5, 0.9);
-            hoodMap.put(1.75, 0.95);
-            hoodMap.put(2.0, 0.95);
-            hoodMap.put(2.25, 1.0);
-            hoodMap.put(2.5, 1.12);
-            hoodMap.put(2.75, 1.25);
-            hoodMap.put(3.0, 1.35);
-            hoodMap.put(3.5, 1.55);
-            hoodMap.put(4.0, 1.75);
-            hoodMap.put(4.5, 1.8);
-            hoodMap.put(5.0, 1.8);
-            hoodMap.put(5.5, 1.85);
-            hoodMap.put(6.0, 1.95);
+            hoodMap.put(1.2, 0.70);
+            hoodMap.put(1.3, 0.75);
+            hoodMap.put(1.5, 0.75);
+            hoodMap.put(1.75, 0.85);
+            hoodMap.put(2.0, 0.90);
+            hoodMap.put(2.25, 0.90);
+            hoodMap.put(2.5, 0.95);
+            hoodMap.put(2.75, 1.1);
+            hoodMap.put(3.0, 1.2);
+            hoodMap.put(3.25, 1.35);
+            hoodMap.put(3.5, 1.5);
+            hoodMap.put(3.75, 1.5);
+            hoodMap.put(4.0, 1.7);
+            hoodMap.put(4.25, 1.7);
+            hoodMap.put(4.5, 1.75);
+            hoodMap.put(5.0, 1.75);
         }
     }
 }

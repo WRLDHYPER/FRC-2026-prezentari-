@@ -352,8 +352,8 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     }
 
     private boolean odometrySeeded = false;
-private double lastAcceptedVisionTimestamp = 0.0;
-private static final double VISION_STALE_SECONDS = 2.0;
+    private double lastAcceptedVisionTimestamp = 0.0;
+    private static final double VISION_STALE_SECONDS = 2.0;
 
 private void updateVision() {
 

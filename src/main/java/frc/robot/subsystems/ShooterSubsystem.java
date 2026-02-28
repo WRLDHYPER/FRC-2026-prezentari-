@@ -32,14 +32,7 @@ public class ShooterSubsystem extends SubsystemBase {
 
     private boolean isHoodHoming = false;
     private static final double homingSpeed = -0.1;
-    private static final double homingCurrentThreshold = 5;
-
-    // // Dashboard manual testing
-    // ShuffleboardTab tab = Shuffleboard.getTab("Shooter");
-    // GenericEntry voltage = tab.add("Voltage", 0.0)
-    // .withWidget("Number Slider")
-    // .withProperties(Map.of("min", 0.0, "max", 12.0))
-    // .getEntry();
+    private static final double homingCurrentThreshold = 20;
     
     private final PositionVoltage positionVoltageControl 
     = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
@@ -90,8 +83,6 @@ public class ShooterSubsystem extends SubsystemBase {
             }
         }   
 
-        // setVoltage(voltage.getDouble(0.0)); // Dashboard manual testing
-
         SmartDashboard.putNumber("Shooter/Shooter Output", leftMotor.getAppliedOutput());
         SmartDashboard.putNumber("Shooter/Shooter Current", leftMotor.getOutputCurrent());
         SmartDashboard.putNumber("Shooter/Hood Position", hoodMotor.getPosition().getValueAsDouble());
@@ -101,9 +92,9 @@ public class ShooterSubsystem extends SubsystemBase {
         var talonFXConfigs = new TalonFXConfiguration();
         var slot0Configs = talonFXConfigs.Slot0;
         
-        slot0Configs.kP = 2;
+        slot0Configs.kP = 4.9;
         slot0Configs.kI = 0;
-        slot0Configs.kD = 0;
+        slot0Configs.kD = 0.1;
 
         talonFXConfigs.MotorOutput.NeutralMode = NeutralModeValue.Coast;
         talonFXConfigs.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;

@@ -9,12 +9,12 @@ import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.smartdashboard.Field2d;
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.Constants;
 import frc.robot.Constants.IntakeConstants;
-import frc.robot.Constants.ShootCommandConstants;
+import frc.robot.Constants.HeadingPIDConstants;
 import frc.robot.Constants.TransferConstants;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
 import frc.robot.subsystems.IntakeSubsystem;
@@ -40,13 +40,18 @@ public class ShootCommand extends Command {
     private double targetHoodPos; 
     private double targetRotationSpeed;
     private Rotation2d targetHeading;
-    private double xSpeedLimiter = 0.75;
-    private double ySpeedLimiter = 0.75;
+    private double xSpeedLimiter = 0.5;
+    private double ySpeedLimiter = 0.5;
     private DoubleSupplier xSpeed, ySpeed;
-    private Field2d hubField = new Field2d();
+    private Timer retractTimer = new Timer();
+    private Timer pidWaitTimer = new Timer();
+    private Timer warmUpShooterTimer = new Timer();
+    private double timeToRetract = 3;
+    private double timeToWait = 2;
+    private double timeToWarmUp = 2;
     
     private PIDController headingController 
-    = new PIDController(ShootCommandConstants.kHeadingkP, ShootCommandConstants.kHeadingkI, ShootCommandConstants.kHeadingkD);
+    = new PIDController(HeadingPIDConstants.kP, HeadingPIDConstants.kI, HeadingPIDConstants.kD);
 
     public ShootCommand(ShooterSubsystem shooterSubsystem, TransferSubsystem transferSubsystem, 
     IntakeSubsystem intakeSubsystem, CommandSwerveDrivetrain driveSubsystem,
@@ -70,15 +75,19 @@ public class ShootCommand extends Command {
             : Constants.kBlueHubPose;
         }
 
-        hubField.setRobotPose(hubPose);
-
         headingController.enableContinuousInput(-Math.PI, Math.PI);
-        headingController.setTolerance(Math.toRadians(1.5));
+        headingController.setTolerance(Math.toRadians(1.25));
         targetRotationSpeed = MathUtil.clamp(targetRotationSpeed, -3.0, 3.0);
+        retractTimer.restart();
+        pidWaitTimer.restart();
+        warmUpShooterTimer.restart();
     }
 
     @Override
     public void execute() {
+        if (retractTimer.hasElapsed(timeToRetract))
+            intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos);
+
         robotPose = driveSubsystem.getState().Pose;
 
         // Get distance from hub and set shooter velocity & hood position accordingly
@@ -93,10 +102,11 @@ public class ShootCommand extends Command {
         targetHeading = deltaAngle.getAngle();
         targetRotationSpeed = headingController.calculate(robotPose.getRotation().getRadians(), targetHeading.getRadians());
 
-        if (headingController.atSetpoint()) {
-            targetRotationSpeed = 0;
-            transferSubsystem.runTransfer(TransferConstants.kSpindexerSpeed, TransferConstants.kFeederSpeed);
-        }
+        if (warmUpShooterTimer.hasElapsed(timeToWarmUp)) 
+            if (headingController.atSetpoint() || pidWaitTimer.hasElapsed(timeToWait)) {
+                targetRotationSpeed = 0;
+                transferSubsystem.runTransfer(TransferConstants.kSpindexerSpeed, TransferConstants.kFeederSpeed);
+            }
 
         driveSubsystem.setControl(
             drive.withVelocityX(xSpeed.getAsDouble() * xSpeedLimiter)
@@ -104,7 +114,6 @@ public class ShootCommand extends Command {
             .withRotationalRate(targetRotationSpeed)
         );
 
-        SmartDashboard.putData("Hub Pose", hubField);
         SmartDashboard.putNumber("ShootCommand/Target voltage", targetVoltage);
         SmartDashboard.putNumber("ShootCommand/Target hood pos", targetHoodPos);
         SmartDashboard.putNumber("ShootCommand/Distance to hub", distanceToHub);
@@ -114,6 +123,14 @@ public class ShootCommand extends Command {
 
     @Override
     public void end(boolean interrupted) {
+        intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos);
+        retractTimer.stop();
+        retractTimer.reset();
+        pidWaitTimer.stop();
+        pidWaitTimer.reset();
+        warmUpShooterTimer.stop();
+        warmUpShooterTimer.reset();
+
         shooterSubsystem.stopShooter();
         transferSubsystem.stopTransfer();
 

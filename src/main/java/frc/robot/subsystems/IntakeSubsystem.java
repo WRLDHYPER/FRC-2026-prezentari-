@@ -71,7 +71,7 @@ public class IntakeSubsystem extends SubsystemBase {
                 isPivotOvercurrent = false;
         }
      
-        SmartDashboard.putNumber("Intake/Pivot CANcoder Pos", pivotCANcoder.getPosition().getValueAsDouble());
+        SmartDashboard.putNumber("Intake/Pivot Motor Pos", pivotMotor.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Intake/Intake Speed", intakeMotor.getAppliedOutput());
         SmartDashboard.putNumber("Intake/Intake Current", intakeMotor.getOutputCurrent());
     }
@@ -93,12 +93,9 @@ public class IntakeSubsystem extends SubsystemBase {
         talonFXConfigs.CurrentLimits.StatorCurrentLimitEnable = true;
         talonFXConfigs.CurrentLimits.SupplyCurrentLimitEnable = true;
         talonFXConfigs.CurrentLimits.SupplyCurrentLowerTime = 1;
-
-        talonFXConfigs.Feedback.FeedbackRemoteSensorID = pivotCANcoder.getDeviceID();
-        talonFXConfigs.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder;
-        talonFXConfigs.Feedback.RotorToSensorRatio = 37.5;
         
         pivotMotor.getConfigurator().apply(talonFXConfigs);
+        pivotMotor.setPosition((pivotCANcoder.getAbsolutePosition().getValueAsDouble() * IntakeConstants.kMotorToCoderRatio));
     }
     
     private void configureIntakeMotor() {

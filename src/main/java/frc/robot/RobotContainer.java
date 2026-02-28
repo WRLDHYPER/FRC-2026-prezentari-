@@ -4,9 +4,11 @@ import static edu.wpi.first.units.Units.*;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.auto.NamedCommands;
 import com.pathplanner.lib.commands.FollowPathCommand;
 import com.pathplanner.lib.events.EventTrigger;
 
+import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -16,6 +18,7 @@ import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.SequentialCommandGroup;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
+import frc.robot.Constants.HeadingPIDConstants;
 import frc.robot.Constants.IntakeConstants;
 import frc.robot.Constants.TransferConstants;
 import frc.robot.commands.ShootCommand;
@@ -45,18 +48,42 @@ public class RobotContainer {
     private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
         .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
         .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
+    private final SwerveRequest.FieldCentricFacingAngle headingRequest = new SwerveRequest.FieldCentricFacingAngle()
+    .withHeadingPID(HeadingPIDConstants.kP, HeadingPIDConstants.kI, HeadingPIDConstants.kD); // Heading lock request
 
     private final Telemetry logger = new Telemetry(MaxSpeed);
 
     private final SendableChooser<Command> autoChooser;
 
     public RobotContainer() {
+        // ---- For PathPlanner autonomous routines ----
+        NamedCommands.registerCommand("StartAndExtendIntake", 
+            Commands.sequence(
+                new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed)),
+                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos))
+            )
+        );
+
+        NamedCommands.registerCommand("StopAndStowIntake",
+            Commands.sequence(
+                new InstantCommand(() -> intakeSubsystem.stopIntake()),
+                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos))
+            )
+        );
+
+        NamedCommands.registerCommand("StopIntake",
+            new InstantCommand(() -> intakeSubsystem.stopIntake()) 
+        );
+
+        NamedCommands.registerCommand("ShootForSetTime",
+            new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem,
+            drivetrain, () -> -driver.getLeftY(), () -> -driver.getLeftX()).withTimeout(7) 
+        );
+
         autoChooser = AutoBuilder.buildAutoChooser("No Auto");
         SmartDashboard.putData("Auto Mode", autoChooser);
 
         configureBindings();
-
-        // ---- Autonomous named commands for PathPlanner ----
 
         // Warmup PathPlanner to avoid Java pauses
         FollowPathCommand.warmupCommand().schedule();
@@ -80,7 +107,17 @@ public class RobotContainer {
         drivetrain.registerTelemetry(logger::telemeterize);
 
         // ---- Driver bindings ----
-        // Start and pivot intake
+        // Drive with heading lock (hold R1)
+        driver.R1().whileTrue(
+            drivetrain.applyRequest(() ->
+                headingRequest
+                    .withVelocityX(-driver.getLeftY() * MaxSpeed)
+                    .withVelocityY(-driver.getLeftX() * MaxSpeed)
+                    .withTargetDirection(Rotation2d.fromDegrees(0))
+            )
+        );
+
+        // Start and extend intake
         driver.cross().onTrue(
             Commands.sequence(
                 new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed)),
@@ -100,7 +137,10 @@ public class RobotContainer {
         );
 
         // Automated shooting command
-        driver.R1().whileTrue(shootCommand);
+        driver.L1().whileTrue(
+            new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem,
+            drivetrain, () -> -driver.getLeftY(), () -> -driver.getLeftX())
+        );
 
         // Reset hood position
         driver.create().onTrue(new InstantCommand(() -> shooterSubsystem.resetHoodPos()));

@@ -30,9 +30,9 @@ public class ClimbSubsystem extends SubsystemBase {
 
     @Override
     public void periodic() {
-        SmartDashboard.putNumber("Climb leftMotor Pos: ", leftMotor.getPosition().getValueAsDouble());
-        SmartDashboard.putNumber("Climb rightMotor Pos: ", rightMotor.getPosition().getValueAsDouble());
-        SmartDashboard.putNumber("Climb leftMotor Current: ", leftMotor.getSupplyCurrent().getValueAsDouble());
+        SmartDashboard.putNumber("Climb/LeftMotor Pos: ", leftMotor.getPosition().getValueAsDouble());
+        SmartDashboard.putNumber("Climb/RightMotor Pos: ", rightMotor.getPosition().getValueAsDouble());
+        SmartDashboard.putNumber("Climb/LeftMotor Current: ", leftMotor.getSupplyCurrent().getValueAsDouble());
     }
 
     private void configureClimbMotors() {

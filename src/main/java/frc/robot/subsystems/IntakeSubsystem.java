@@ -13,6 +13,7 @@ import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.hardware.CANcoder;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -21,7 +22,7 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 public class IntakeSubsystem extends SubsystemBase {
     private double lastSafePivotPos = 0.0;
     private boolean isPivotOvercurrent = false;
-    private static final double statorOvercurrentThreshold = 70.0; // Amps
+    private static final double statorOvercurrentThreshold = 80.0; // Amps
 
     private TalonFX pivotMotor = new TalonFX(IntakeConstants.kPivotMotorID, Constants.kCanBus);
     private CANcoder pivotCANcoder = new CANcoder(IntakeConstants.kCANcoderID, Constants.kCanBus);
@@ -31,6 +32,8 @@ public class IntakeSubsystem extends SubsystemBase {
 
     private final PositionVoltage positionVoltageControl 
     = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
+    private final MotionMagicVoltage motionMagicControl 
+    = new MotionMagicVoltage(0).withSlot(0).withEnableFOC(true);
 
     public IntakeSubsystem() {
         configurePivotMotor();
@@ -50,10 +53,15 @@ public class IntakeSubsystem extends SubsystemBase {
             pivotMotor.setControl(positionVoltageControl.withPosition(position));
     }
 
+    public void pivotIntakeSlow(double position) {
+        if (!isPivotOvercurrent)
+            pivotMotor.setControl(motionMagicControl.withPosition(position));
+    }
+
     @Override
     public void periodic() {
         double statorCurrent = pivotMotor.getStatorCurrent().getValueAsDouble();
-        double currentPosition = pivotCANcoder.getPosition().getValueAsDouble();
+        double currentPosition = pivotMotor.getPosition().getValueAsDouble();
 
         if (!isPivotOvercurrent && statorCurrent < statorOvercurrentThreshold) {
             // Motor is running normally - keep updating our safe position reference
@@ -93,6 +101,9 @@ public class IntakeSubsystem extends SubsystemBase {
         talonFXConfigs.CurrentLimits.StatorCurrentLimitEnable = true;
         talonFXConfigs.CurrentLimits.SupplyCurrentLimitEnable = true;
         talonFXConfigs.CurrentLimits.SupplyCurrentLowerTime = 1;
+
+        talonFXConfigs.MotionMagic.MotionMagicCruiseVelocity = 25; // rotations/sec
+        talonFXConfigs.MotionMagic.MotionMagicAcceleration = 25;   // rotations/sec²
         
         pivotMotor.getConfigurator().apply(talonFXConfigs);
         pivotMotor.setPosition((pivotCANcoder.getAbsolutePosition().getValueAsDouble() * IntakeConstants.kMotorToCoderRatio));

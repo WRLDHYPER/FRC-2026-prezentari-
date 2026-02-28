@@ -26,8 +26,9 @@ public final class Constants {
         public static final double kEjectSpeed = -0.7;
 
         // Pivot positions
-        public static final double kStowedPos = 24;
-        public static final double kIntakePos = 0.1;
+        public static final double kStowedPos = 27;
+        public static final double kInterPos = 20;
+        public static final double kIntakePos = 1;
 
         // Motor to CANCoder ratio
         public static final double kMotorToCoderRatio = 37.5;

@@ -43,12 +43,8 @@ public class ShootCommand extends Command {
     private double xSpeedLimiter = 0.5;
     private double ySpeedLimiter = 0.5;
     private DoubleSupplier xSpeed, ySpeed;
-    private Timer retractTimer = new Timer();
-    private Timer pidWaitTimer = new Timer();
     private Timer warmUpShooterTimer = new Timer();
-    private double timeToRetract = 3;
-    private double timeToWait = 2;
-    private double timeToWarmUp = 2;
+    private double timeToWarmUp = 1;
     
     private PIDController headingController 
     = new PIDController(HeadingPIDConstants.kP, HeadingPIDConstants.kI, HeadingPIDConstants.kD);
@@ -76,17 +72,14 @@ public class ShootCommand extends Command {
         }
 
         headingController.enableContinuousInput(-Math.PI, Math.PI);
-        headingController.setTolerance(Math.toRadians(1.25));
+        headingController.setTolerance(Math.toRadians(3));
         targetRotationSpeed = MathUtil.clamp(targetRotationSpeed, -3.0, 3.0);
-        retractTimer.restart();
-        pidWaitTimer.restart();
         warmUpShooterTimer.restart();
     }
 
     @Override
     public void execute() {
-        if (retractTimer.hasElapsed(timeToRetract))
-            intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos);
+        intakeSubsystem.pivotIntakeSlow(IntakeConstants.kStowedPos);
 
         robotPose = driveSubsystem.getState().Pose;
 
@@ -103,8 +96,8 @@ public class ShootCommand extends Command {
         targetRotationSpeed = headingController.calculate(robotPose.getRotation().getRadians(), targetHeading.getRadians());
 
         if (warmUpShooterTimer.hasElapsed(timeToWarmUp)) 
-            if (headingController.atSetpoint() || pidWaitTimer.hasElapsed(timeToWait)) {
-                targetRotationSpeed = 0;
+            if (headingController.atSetpoint()) {
+                //targetRotationSpeed = 0;
                 transferSubsystem.runTransfer(TransferConstants.kSpindexerSpeed, TransferConstants.kFeederSpeed);
             }
 
@@ -124,10 +117,6 @@ public class ShootCommand extends Command {
     @Override
     public void end(boolean interrupted) {
         intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos);
-        retractTimer.stop();
-        retractTimer.reset();
-        pidWaitTimer.stop();
-        pidWaitTimer.reset();
         warmUpShooterTimer.stop();
         warmUpShooterTimer.reset();
 

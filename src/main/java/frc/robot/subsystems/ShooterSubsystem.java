@@ -83,6 +83,7 @@ public class ShooterSubsystem extends SubsystemBase {
             }
         }   
 
+        SmartDashboard.putNumber("Shooter Motor Output", leftMotor.getAppliedOutput());
         SmartDashboard.putNumber("Shooter/Shooter Output", leftMotor.getAppliedOutput());
         SmartDashboard.putNumber("Shooter/Shooter Current", leftMotor.getOutputCurrent());
         SmartDashboard.putNumber("Shooter/Hood Position", hoodMotor.getPosition().getValueAsDouble());

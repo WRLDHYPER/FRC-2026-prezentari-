@@ -2,12 +2,16 @@
   "robotWidth": 0.8,
   "robotLength": 0.8,
   "holonomicMode": true,
-  "pathFolders": [],
-  "autoFolders": [],
-  "defaultMaxVel": 4.0,
-  "defaultMaxAccel": 3.8,
-  "defaultMaxAngVel": 400.0,
-  "defaultMaxAngAccel": 600.0,
+  "pathFolders": [
+    "Tunning"
+  ],
+  "autoFolders": [
+    "Tunning"
+  ],
+  "defaultMaxVel": 4.2,
+  "defaultMaxAccel": 6.0,
+  "defaultMaxAngVel": 600.0,
+  "defaultMaxAngAccel": 800.0,
   "defaultNominalVoltage": 12.0,
   "robotMass": 50.0,
   "robotMOI": 3.8,

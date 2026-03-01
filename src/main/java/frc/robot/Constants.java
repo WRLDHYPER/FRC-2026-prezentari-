@@ -9,9 +9,16 @@ public final class Constants {
     public static final Pose2d kBlueHubPose = new Pose2d(4.6, 4.05, new Rotation2d(0));
     public static final Pose2d kRedHubPose = new Pose2d(11.9, 4.05, new Rotation2d(0));
 
+    // PID for Shoot Command autoaim
     public final class HeadingPIDConstants {
-        // Heading rotation PID
         public static final double kP = 5.0;
+        public static final double kI = 0.0;
+        public static final double kD = 0.25;
+    }
+
+    // PID for teleoperated heading lock
+    public final class HeadingLockConstants {
+        public static final double kP = 3.5;
         public static final double kI = 0.0;
         public static final double kD = 0.0;
     }
@@ -27,7 +34,8 @@ public final class Constants {
 
         // Pivot positions
         public static final double kStowedPos = 27;
-        public static final double kInterPos = 20;
+        public static final double kSecondRetractPos = 26;
+        public static final double kFirstRetractPos = 10;
         public static final double kIntakePos = 1;
 
         // Motor to CANCoder ratio

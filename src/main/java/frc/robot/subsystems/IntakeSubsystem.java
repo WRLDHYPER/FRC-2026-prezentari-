@@ -20,10 +20,6 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 public class IntakeSubsystem extends SubsystemBase {
-    private double lastSafePivotPos = 0.0;
-    private boolean isPivotOvercurrent = false;
-    private static final double statorOvercurrentThreshold = 80.0; // Amps
-
     private TalonFX pivotMotor = new TalonFX(IntakeConstants.kPivotMotorID, Constants.kCanBus);
     private CANcoder pivotCANcoder = new CANcoder(IntakeConstants.kCANcoderID, Constants.kCanBus);
     private SparkFlex intakeMotor = new SparkFlex(IntakeConstants.kIntakeMotorID, MotorType.kBrushless);
@@ -49,37 +45,17 @@ public class IntakeSubsystem extends SubsystemBase {
     }
 
     public void pivotIntake(double position) {
-        if (!isPivotOvercurrent)
-            pivotMotor.setControl(positionVoltageControl.withPosition(position));
+        pivotMotor.setControl(positionVoltageControl.withPosition(position));
     }
 
     public void pivotIntakeSlow(double position) {
-        if (!isPivotOvercurrent)
-            pivotMotor.setControl(motionMagicControl.withPosition(position));
+        pivotMotor.setControl(motionMagicControl.withPosition(position));
     }
 
     @Override
     public void periodic() {
-        double statorCurrent = pivotMotor.getStatorCurrent().getValueAsDouble();
-        double currentPosition = pivotMotor.getPosition().getValueAsDouble();
-
-        if (!isPivotOvercurrent && statorCurrent < statorOvercurrentThreshold) {
-            // Motor is running normally - keep updating our safe position reference
-            lastSafePivotPos = currentPosition;
-        } else if (statorCurrent >= statorOvercurrentThreshold) {
-            // Overcurrent detected - flag it and return to last safe position
-            isPivotOvercurrent = true;
-            pivotMotor.setControl(positionVoltageControl.withPosition(lastSafePivotPos));
-        }
-
-        // Clear the overcurrent flag once we're back near the safe position and current has dropped
-        if (isPivotOvercurrent 
-            && statorCurrent < statorOvercurrentThreshold * 0.75  // 25% hysteresis band
-            && Math.abs(currentPosition - lastSafePivotPos) < 0.02) {
-                isPivotOvercurrent = false;
-        }
-     
         SmartDashboard.putNumber("Intake/Pivot Motor Pos", pivotMotor.getPosition().getValueAsDouble());
+        SmartDashboard.putNumber("Intake/CANCoder Pos", pivotCANcoder.getAbsolutePosition().getValueAsDouble());
         SmartDashboard.putNumber("Intake/Intake Speed", intakeMotor.getAppliedOutput());
         SmartDashboard.putNumber("Intake/Intake Current", intakeMotor.getOutputCurrent());
     }

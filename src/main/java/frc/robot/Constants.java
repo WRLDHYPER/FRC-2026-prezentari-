@@ -36,7 +36,7 @@ public final class Constants {
         public static final double kStowedPos = 27;
         public static final double kSecondRetractPos = 26;
         public static final double kFirstRetractPos = 10;
-        public static final double kIntakePos = 1;
+        public static final double kIntakePos = 0.1;
 
         // Motor to CANCoder ratio
         public static final double kMotorToCoderRatio = 37.5;
@@ -48,8 +48,9 @@ public final class Constants {
 
         // Climb positions
         public static final double kHomePos = 0;
-        public static final double kClimbPos = 0.5;
-        public static final double kExtendPos = 1;
+        public static final double kClimbEndPos = 35;
+        public static final double kClimAutoPos = 60;
+        public static final double kDeployPos = 78;
     }
 
     public final class TransferConstants {

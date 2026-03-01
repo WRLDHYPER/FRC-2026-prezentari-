@@ -39,12 +39,12 @@ public class ClimbSubsystem extends SubsystemBase {
         var talonFXConfigs = new TalonFXConfiguration();
         var slot0Configs = talonFXConfigs.Slot0;
         
-        slot0Configs.kP = 0;
+        slot0Configs.kP = 1;
         slot0Configs.kI = 0;
         slot0Configs.kD = 0;
 
-        talonFXConfigs.MotorOutput.NeutralMode = NeutralModeValue.Coast;
-        talonFXConfigs.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
+        talonFXConfigs.MotorOutput.NeutralMode = NeutralModeValue.Brake;
+        talonFXConfigs.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
 
         talonFXConfigs.CurrentLimits.StatorCurrentLimit = 120;
         talonFXConfigs.CurrentLimits.SupplyCurrentLimit = 80;
@@ -54,7 +54,8 @@ public class ClimbSubsystem extends SubsystemBase {
         talonFXConfigs.CurrentLimits.SupplyCurrentLowerTime = 1;
 
         leftMotor.getConfigurator().apply(talonFXConfigs);
-        rightMotor.setControl(new Follower(leftMotor.getDeviceID(), MotorAlignmentValue.Opposed));
+        rightMotor.getConfigurator().apply(talonFXConfigs);
+        rightMotor.setControl(new Follower(leftMotor.getDeviceID(), MotorAlignmentValue.Aligned));
 
         // Reset encoder position at start
         leftMotor.setPosition(0);

@@ -16,6 +16,7 @@ import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.robot.Constants.HeadingLockConstants;
 import frc.robot.Constants.IntakeConstants;
+import frc.robot.Constants.ClimbConstants;
 import frc.robot.commands.ShootCommand;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.ClimbSubsystem;
@@ -73,6 +74,14 @@ public class RobotContainer {
         NamedCommands.registerCommand("ShootForSetTime",
             new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem,
             drivetrain, () -> -driver.getLeftY(), () -> -driver.getLeftX()).withTimeout(7) 
+        );
+
+        NamedCommands.registerCommand("DeployClimb",
+            new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kDeployPos))
+        );
+
+        NamedCommands.registerCommand("ClimbAuto",
+            new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kClimAutoPos))
         );
 
         autoChooser = AutoBuilder.buildAutoChooser("No Auto");
@@ -142,6 +151,15 @@ public class RobotContainer {
 
         // Reset field centric
         driver.options().onTrue(drivetrain.runOnce(() -> drivetrain.seedFieldCentric()));
+
+        // Deploy climb
+        driver.povUp().onTrue(new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kDeployPos)));
+
+        // Endgame climb
+        driver.povDown().onTrue(new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kClimbEndPos)));
+
+        // Stow climb
+        driver.PS().onTrue(new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kHomePos)));
 
         // ---- Operator bindings ----
     }

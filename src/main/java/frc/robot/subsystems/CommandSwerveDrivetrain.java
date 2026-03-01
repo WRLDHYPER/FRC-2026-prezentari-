@@ -42,7 +42,7 @@ import frc.robot.util.LimelightHelpers;
  */
 public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Subsystem {
     private final AprilTagFieldLayout layout =
-    AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark);
+        AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark);
     private final double fieldLength = layout.getFieldLength();
     private final double fieldWidth = layout.getFieldWidth();
 
@@ -60,7 +60,6 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     /** Swerve request to apply during robot-centric path following */
     private final SwerveRequest.ApplyRobotSpeeds m_pathApplyRobotSpeeds = new SwerveRequest.ApplyRobotSpeeds();
 
-
     /* Swerve requests to apply during SysId characterization */
     private final SwerveRequest.SysIdSwerveTranslation m_translationCharacterization = new SwerveRequest.SysIdSwerveTranslation();
     private final SwerveRequest.SysIdSwerveSteerGains m_steerCharacterization = new SwerveRequest.SysIdSwerveSteerGains();
@@ -72,7 +71,6 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
             null,        // Use default ramp rate (1 V/s)
             Volts.of(4), // Reduce dynamic step voltage to 4 V to prevent brownout
             null,        // Use default timeout (10 s)
-            // Log state with SignalLogger class
             state -> SignalLogger.writeString("SysIdTranslation_State", state.toString())
         ),
         new SysIdRoutine.Mechanism(
@@ -88,7 +86,6 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
             null,        // Use default ramp rate (1 V/s)
             Volts.of(7), // Use dynamic voltage of 7 V
             null,        // Use default timeout (10 s)
-            // Log state with SignalLogger class
             state -> SignalLogger.writeString("SysIdSteer_State", state.toString())
         ),
         new SysIdRoutine.Mechanism(
@@ -109,15 +106,12 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
             Volts.of(Math.PI / 6).per(Second),
             /* This is in radians per second, but SysId only supports "volts" */
             Volts.of(Math.PI),
-            null, // Use default timeout (10 s)
-            // Log state with SignalLogger class
+            null,
             state -> SignalLogger.writeString("SysIdRotation_State", state.toString())
         ),
         new SysIdRoutine.Mechanism(
             output -> {
-                /* output is actually radians per second, but SysId only supports "volts" */
                 setControl(m_rotationCharacterization.withRotationalRate(output.in(Volts)));
-                /* also log the requested output for SysId */
                 SignalLogger.writeDouble("Rotational_Rate", output.in(Volts));
             },
             null,
@@ -128,12 +122,22 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     /* The SysId routine to test */
     private SysIdRoutine m_sysIdRoutineToApply = m_sysIdRoutineTranslation;
 
+    // -------------------------------------------------------------------------
+    // Vision state
+    // -------------------------------------------------------------------------
+    private boolean odometrySeeded = false;
+    private double lastAcceptedVisionTimestamp = 0.0;
+    private static final double VISION_STALE_SECONDS = 2.0;
+
+    /**
+     * Maximum linear speed (m/s) above which vision updates are rejected.
+     * Motion blur and tag resolution degrade significantly above this threshold.
+     * Tune to match your camera/tag setup.
+     */
+    private static final double MAX_VISION_SPEED_MPS = 4.0;
+
     /**
      * Constructs a CTRE SwerveDrivetrain using the specified constants.
-     * <p>
-     * This constructs the underlying hardware devices, so users should not construct
-     * the devices themselves. If they need the devices, they can access them through
-     * getters in the classes.
      *
      * @param drivetrainConstants   Drivetrain-wide constants for the swerve drive
      * @param modules               Constants for each specific module
@@ -151,15 +155,9 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     /**
      * Constructs a CTRE SwerveDrivetrain using the specified constants.
-     * <p>
-     * This constructs the underlying hardware devices, so users should not construct
-     * the devices themselves. If they need the devices, they can access them through
-     * getters in the classes.
      *
      * @param drivetrainConstants     Drivetrain-wide constants for the swerve drive
-     * @param odometryUpdateFrequency The frequency to run the odometry loop. If
-     *                                unspecified or set to 0 Hz, this is 250 Hz on
-     *                                CAN FD, and 100 Hz on CAN 2.0.
+     * @param odometryUpdateFrequency The frequency to run the odometry loop.
      * @param modules                 Constants for each specific module
      */
     public CommandSwerveDrivetrain(
@@ -176,21 +174,11 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     /**
      * Constructs a CTRE SwerveDrivetrain using the specified constants.
-     * <p>
-     * This constructs the underlying hardware devices, so users should not construct
-     * the devices themselves. If they need the devices, they can access them through
-     * getters in the classes.
      *
      * @param drivetrainConstants       Drivetrain-wide constants for the swerve drive
-     * @param odometryUpdateFrequency   The frequency to run the odometry loop. If
-     *                                  unspecified or set to 0 Hz, this is 250 Hz on
-     *                                  CAN FD, and 100 Hz on CAN 2.0.
-     * @param odometryStandardDeviation The standard deviation for odometry calculation
-     *                                  in the form [x, y, theta]ᵀ, with units in meters
-     *                                  and radians
-     * @param visionStandardDeviation   The standard deviation for vision calculation
-     *                                  in the form [x, y, theta]ᵀ, with units in meters
-     *                                  and radians
+     * @param odometryUpdateFrequency   The frequency to run the odometry loop.
+     * @param odometryStandardDeviation Standard deviation for odometry [x, y, theta]ᵀ
+     * @param visionStandardDeviation   Standard deviation for vision [x, y, theta]ᵀ
      * @param modules                   Constants for each specific module
      */
     public CommandSwerveDrivetrain(
@@ -207,34 +195,38 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         configureAutoBuilder();
     }
 
+    // -------------------------------------------------------------------------
+    // AutoBuilder
+    // -------------------------------------------------------------------------
+
     private void configureAutoBuilder() {
         try {
             var config = RobotConfig.fromGUISettings();
             AutoBuilder.configure(
-                () -> getState().Pose,   // Supplier of current robot pose
-                this::resetPose,         // Consumer for seeding pose against auto
-                () -> getState().Speeds, // Supplier of current robot speeds
-                // Consumer of ChassisSpeeds and feedforwards to drive the robot
+                () -> getState().Pose,
+                this::resetPose,
+                () -> getState().Speeds,
                 (speeds, feedforwards) -> setControl(
                     m_pathApplyRobotSpeeds.withSpeeds(ChassisSpeeds.discretize(speeds, 0.020))
                         .withWheelForceFeedforwardsX(feedforwards.robotRelativeForcesXNewtons())
                         .withWheelForceFeedforwardsY(feedforwards.robotRelativeForcesYNewtons())
                 ),
                 new PPHolonomicDriveController(
-                    // PID constants for translation
                     new PIDConstants(7, 0, 0),
-                    // PID constants for rotation
                     new PIDConstants(7, 0, 0)
                 ),
                 config,
-                // Assume the path needs to be flipped for Red vs Blue, this is normally the case
                 () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
-                this // Subsystem for requirements
+                this
             );
         } catch (Exception ex) {
             DriverStation.reportError("Failed to load PathPlanner config and configure AutoBuilder", ex.getStackTrace());
         }
     }
+
+    // -------------------------------------------------------------------------
+    // Public command/sysid API
+    // -------------------------------------------------------------------------
 
     /**
      * Returns a command that applies the specified control request to this swerve drivetrain.
@@ -268,6 +260,10 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         return m_sysIdRoutineToApply.dynamic(direction);
     }
 
+    // -------------------------------------------------------------------------
+    // Periodic
+    // -------------------------------------------------------------------------
+
     @Override
     public void periodic() {
         /*
@@ -275,7 +271,6 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
          * If we haven't applied the operator perspective before, then we should apply it regardless of DS state.
          * This allows us to correct the perspective in case the robot code restarts mid-match.
          * Otherwise, only check and apply the operator perspective if the DS is disabled.
-         * This ensures driving behavior doesn't change until an explicit disable event occurs during testing.
          */
         if (!m_hasAppliedOperatorPerspective || DriverStation.isDisabled()) {
             DriverStation.getAlliance().ifPresent(allianceColor -> {
@@ -291,27 +286,31 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         updateVision();
     }
 
+    // -------------------------------------------------------------------------
+    // Sim
+    // -------------------------------------------------------------------------
+
     private void startSimThread() {
         m_lastSimTime = Utils.getCurrentTimeSeconds();
 
-        /* Run simulation at a faster rate so PID gains behave more reasonably */
         m_simNotifier = new Notifier(() -> {
             final double currentTime = Utils.getCurrentTimeSeconds();
             double deltaTime = currentTime - m_lastSimTime;
             m_lastSimTime = currentTime;
-
-            /* use the measured time delta, get battery voltage from WPILib */
             updateSimState(deltaTime, RobotController.getBatteryVoltage());
         });
         m_simNotifier.startPeriodic(kSimLoopPeriod);
     }
 
+    // -------------------------------------------------------------------------
+    // Vision measurement overrides (FPGA timestamp correction)
+    // -------------------------------------------------------------------------
+
     /**
-     * Adds a vision measurement to the Kalman Filter. This will correct the odometry pose estimate
-     * while still accounting for measurement noise.
+     * Adds a vision measurement to the Kalman Filter, correcting for FPGA timestamp offset.
      *
      * @param visionRobotPoseMeters The pose of the robot as measured by the vision camera.
-     * @param timestampSeconds The timestamp of the vision measurement in seconds.
+     * @param timestampSeconds      The timestamp of the vision measurement in seconds.
      */
     @Override
     public void addVisionMeasurement(Pose2d visionRobotPoseMeters, double timestampSeconds) {
@@ -319,17 +318,11 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     }
 
     /**
-     * Adds a vision measurement to the Kalman Filter. This will correct the odometry pose estimate
-     * while still accounting for measurement noise.
-     * <p>
-     * Note that the vision measurement standard deviations passed into this method
-     * will continue to apply to future measurements until a subsequent call to
-     * {@link #setVisionMeasurementStdDevs(Matrix)} or this method.
+     * Adds a vision measurement to the Kalman Filter, correcting for FPGA timestamp offset.
      *
-     * @param visionRobotPoseMeters The pose of the robot as measured by the vision camera.
-     * @param timestampSeconds The timestamp of the vision measurement in seconds.
-     * @param visionMeasurementStdDevs Standard deviations of the vision pose measurement
-     *     in the form [x, y, theta]ᵀ, with units in meters and radians.
+     * @param visionRobotPoseMeters    The pose of the robot as measured by the vision camera.
+     * @param timestampSeconds         The timestamp of the vision measurement in seconds.
+     * @param visionMeasurementStdDevs Standard deviations [x, y, theta]ᵀ in meters and radians.
      */
     @Override
     public void addVisionMeasurement(
@@ -351,245 +344,297 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         return super.samplePoseAt(Utils.fpgaToCurrentTime(timestampSeconds));
     }
 
-    private boolean odometrySeeded = false;
-    private double lastAcceptedVisionTimestamp = 0.0;
-    private static final double VISION_STALE_SECONDS = 2.0;
+    // -------------------------------------------------------------------------
+    // Vision pipeline
+    // -------------------------------------------------------------------------
 
-private void updateVision() {
+    private void updateVision() {
+        var driveState = getState();
+        double headingDeg = driveState.Pose.getRotation().getDegrees();
+        double omega = driveState.Speeds.omegaRadiansPerSecond;
+        double robotSpeed = Math.hypot(
+            driveState.Speeds.vxMetersPerSecond,
+            driveState.Speeds.vyMetersPerSecond
+        );
 
-    var driveState = getState();
-    double headingDeg = driveState.Pose.getRotation().getDegrees();
-    double omega = driveState.Speeds.omegaRadiansPerSecond;
+        // Provide gyro heading to both limelights for MegaTag2 heading-assisted localization.
+        // This means single-tag pose estimates use gyro yaw rather than solving rotation from
+        // the tag alone, greatly reducing heading contamination from single-tag updates.
+        LimelightHelpers.SetRobotOrientation("limelight-one", headingDeg, 0, 0, 0, 0, 0);
+        LimelightHelpers.SetRobotOrientation("limelight-two", headingDeg, 0, 0, 0, 0, 0);
 
-    LimelightHelpers.SetRobotOrientation("limelight-one", headingDeg, 0, 0, 0, 0, 0);
-    LimelightHelpers.SetRobotOrientation("limelight-two", headingDeg, 0, 0, 0, 0, 0);
+        var ll1 = LimelightHelpers.getBotPoseEstimate_wpiBlue("limelight-one");
+        var ll2 = LimelightHelpers.getBotPoseEstimate_wpiBlue("limelight-two");
 
-    var ll1 = LimelightHelpers.getBotPoseEstimate_wpiBlue("limelight-one");
-    var ll2 = LimelightHelpers.getBotPoseEstimate_wpiBlue("limelight-two");
+        VisionCandidate bestCandidate = null;
+        bestCandidate = evaluateLimelight(ll1, omega, robotSpeed, bestCandidate, driveState.Pose);
+        bestCandidate = evaluateLimelight(ll2, omega, robotSpeed, bestCandidate, driveState.Pose);
 
-    VisionCandidate bestCandidate = null;
+        if (bestCandidate != null) {
+            if (!odometrySeeded) {
+                // Only seed from high-confidence multi-tag readings
+                if (bestCandidate.tagCount >= 2 && bestCandidate.score >= 1.5) {
+                    resetPose(bestCandidate.pose);
+                    odometrySeeded = true;
+                    lastAcceptedVisionTimestamp = Timer.getFPGATimestamp();
+                }
+            } else {
+                double timeSinceLastVision = Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp;
+                boolean visionStale = timeSinceLastVision > VISION_STALE_SECONDS;
 
-    bestCandidate = evaluateLimelight(ll1, omega, bestCandidate, driveState.Pose);
-    bestCandidate = evaluateLimelight(ll2, omega, bestCandidate, driveState.Pose);
+                // If vision was stale and we have a high-confidence multi-tag fix, hard reset
+                // rather than slowly fusing a potentially large error
+                if (visionStale && bestCandidate.tagCount >= 2 && bestCandidate.score >= 1.5) {
+                    resetPose(bestCandidate.pose);
+                } else {
+                    addVisionMeasurement(
+                        bestCandidate.pose,
+                        bestCandidate.timestamp,
+                        bestCandidate.stdDevs
+                    );
+                }
 
-    if (bestCandidate != null) {
-        if (!odometrySeeded) {
-            // Only seed from high-confidence multi-tag readings
-            if (bestCandidate.tagCount >= 2 && bestCandidate.score >= 1.5) {
-                resetPose(bestCandidate.pose);
-                odometrySeeded = true;
                 lastAcceptedVisionTimestamp = Timer.getFPGATimestamp();
             }
-        } else {
+        }
+
+        // ---- SmartDashboard Logging ----
+
+        SmartDashboard.putBoolean("Vision/Accepted", bestCandidate != null);
+        SmartDashboard.putBoolean("Vision/OdometrySeeded", odometrySeeded);
+        SmartDashboard.putNumber("Vision/RobotSpeedMPS", robotSpeed);
+        SmartDashboard.putNumber("Vision/TimeSinceLastVision",
+            Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp);
+        SmartDashboard.putBoolean("Vision/VisionStale",
+            (Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp) > VISION_STALE_SECONDS);
+
+        if (ll1 != null) {
+            SmartDashboard.putNumber("Vision/LL1_TagCount", ll1.tagCount);
+            SmartDashboard.putNumber("Vision/LL1_AvgDist", ll1.avgTagDist);
+            SmartDashboard.putNumber("Vision/LL1_LatencyMs",
+                (Timer.getFPGATimestamp() - ll1.timestampSeconds) * 1000);
+        }
+        if (ll2 != null) {
+            SmartDashboard.putNumber("Vision/LL2_TagCount", ll2.tagCount);
+            SmartDashboard.putNumber("Vision/LL2_AvgDist", ll2.avgTagDist);
+            SmartDashboard.putNumber("Vision/LL2_LatencyMs",
+                (Timer.getFPGATimestamp() - ll2.timestampSeconds) * 1000);
+        }
+
+        if (bestCandidate != null) {
+            SmartDashboard.putNumber("Vision/AcceptedScore", bestCandidate.score);
+            SmartDashboard.putNumber("Vision/DistFromCurrent",
+                bestCandidate.pose.getTranslation()
+                    .getDistance(driveState.Pose.getTranslation()));
+        }
+    }
+
+    /**
+     * Evaluates a single Limelight pose estimate and returns the better of it
+     * and the current best candidate, or the current best if this estimate is rejected.
+     *
+     * <p>Improvements vs original:
+     * <ul>
+     *   <li>Linear speed gate to reject motion-blurred frames.</li>
+     *   <li>Plausibility gate uses latency-compensated pose (samplePoseAt) so fast-moving
+     *       robots are not falsely rejected or falsely accepted.</li>
+     *   <li>Plausibility threshold scales with robot speed to avoid false rejections.</li>
+     *   <li>Ambiguity check for multi-tag uses worst fiducial across ALL tags, not just [0].</li>
+     *   <li>std dev scaling is quadratic in distance (error grows with distance²).</li>
+     * </ul>
+     */
+    private VisionCandidate evaluateLimelight(
+        LimelightHelpers.PoseEstimate estimate,
+        double omega,
+        double robotSpeed,
+        VisionCandidate currentBest,
+        Pose2d currentPose
+    ) {
+        if (estimate == null || estimate.tagCount == 0) {
+            SmartDashboard.putString("Vision/RejectionReason", "Null or no tags");
+            return currentBest;
+        }
+
+        Pose2d pose = estimate.pose;
+
+        // ---- Basic sanity checks ----
+
+        if (!isPoseInsideField(pose)) {
+            SmartDashboard.putString("Vision/RejectionReason", "Outside field bounds");
+            return currentBest;
+        }
+
+        // Reject when rotating too fast (tag pose becomes unreliable)
+        if (Math.abs(omega) > 2.0) {
+            SmartDashboard.putString("Vision/RejectionReason", "Rotating too fast");
+            return currentBest;
+        }
+
+        // Reject when translating too fast (motion blur / poor tag resolution).
+        // Even with MegaTag2 the XY estimate degrades at high speed.
+        if (robotSpeed > MAX_VISION_SPEED_MPS) {
+            SmartDashboard.putString("Vision/RejectionReason",
+                "Moving too fast (" + String.format("%.1f", robotSpeed) + " m/s)");
+            return currentBest;
+        }
+
+        if (estimate.avgTagDist > 6.5) {
+            SmartDashboard.putString("Vision/RejectionReason", "Tag too far (multi)");
+            return currentBest;
+        }
+
+        if (estimate.tagCount == 1 && estimate.avgTagDist > 4.0) {
+            SmartDashboard.putString("Vision/RejectionReason", "Tag too far (single)");
+            return currentBest;
+        }
+
+        // Use worst ambiguity across ALL fiducials (not just index 0) to avoid
+        // a high-ambiguity secondary tag sneaking through the multi-tag gate.
+        double worstAmbiguity = getAmbiguityPenalty(estimate);
+
+        if (estimate.tagCount == 1 && worstAmbiguity > 0.10) {
+            SmartDashboard.putString("Vision/RejectionReason", "Ambiguity too high (single)");
+            return currentBest;
+        }
+
+        if (estimate.tagCount >= 2 && worstAmbiguity > 0.25) {
+            SmartDashboard.putString("Vision/RejectionReason", "Ambiguity too high (multi)");
+            return currentBest;
+        }
+
+        // ---- Plausibility gate (active only after odometry is seeded) ----
+
+        if (odometrySeeded) {
             double timeSinceLastVision = Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp;
             boolean visionStale = timeSinceLastVision > VISION_STALE_SECONDS;
 
-            // If vision was stale and we have a high-confidence multi-tag fix, hard reset
-            // rather than trying to slowly fuse a large error
-            if (visionStale && bestCandidate.tagCount >= 2 && bestCandidate.score >= 1.5) {
-                resetPose(bestCandidate.pose);
-            } else {
-                addVisionMeasurement(
-                    bestCandidate.pose,
-                    bestCandidate.timestamp,
-                    bestCandidate.stdDevs
-                );
+            // Use the odometry-buffered pose at the time the image was captured for a
+            // fair comparison — comparing to the *current* pose introduces phantom error
+            // for a fast-moving robot due to the latency between capture and processing.
+            Pose2d poseAtCapture = samplePoseAt(estimate.timestampSeconds)
+                .orElse(currentPose);
+
+            double distanceFromCapture =
+                pose.getTranslation().getDistance(poseAtCapture.getTranslation());
+
+            // Allow the jump threshold to grow slightly with robot speed to avoid
+            // false rejections when the robot is accelerating hard.
+            double speedBuffer = robotSpeed * 0.1; // ~100 ms of travel headroom
+            double maxPlausibleJump =
+                (estimate.tagCount >= 2 ? 1.0 : 0.5) + speedBuffer;
+
+            if (!visionStale && distanceFromCapture > maxPlausibleJump) {
+                SmartDashboard.putString("Vision/RejectionReason",
+                    "Plausibility gate (dist=" + String.format("%.2f", distanceFromCapture) + "m)");
+                return currentBest;
             }
 
-            lastAcceptedVisionTimestamp = Timer.getFPGATimestamp();
-        }
-    }
-
-    // --------- SmartDashboard Logging ---------
-
-    SmartDashboard.putBoolean("Vision/Accepted", bestCandidate != null);
-    SmartDashboard.putBoolean("Vision/OdometrySeeded", odometrySeeded);
-    SmartDashboard.putNumber("Vision/TimeSinceLastVision",
-        Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp);
-    SmartDashboard.putBoolean("Vision/VisionStale",
-        (Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp) > VISION_STALE_SECONDS);
-
-    if (ll1 != null) {
-        SmartDashboard.putNumber("Vision/LL1_TagCount", ll1.tagCount);
-        SmartDashboard.putNumber("Vision/LL1_AvgDist", ll1.avgTagDist);
-        SmartDashboard.putNumber("Vision/LL1_LatencyMs",
-            (Timer.getFPGATimestamp() - ll1.timestampSeconds) * 1000);
-    }
-    if (ll2 != null) {
-        SmartDashboard.putNumber("Vision/LL2_TagCount", ll2.tagCount);
-        SmartDashboard.putNumber("Vision/LL2_AvgDist", ll2.avgTagDist);
-        SmartDashboard.putNumber("Vision/LL2_LatencyMs",
-            (Timer.getFPGATimestamp() - ll2.timestampSeconds) * 1000);
-    }
-
-    if (bestCandidate != null) {
-        SmartDashboard.putNumber("Vision/AcceptedScore", bestCandidate.score);
-        SmartDashboard.putNumber("Vision/DistFromCurrent",
-            bestCandidate.pose.getTranslation()
-                .getDistance(driveState.Pose.getTranslation()));
-    }
-}
-
-private VisionCandidate evaluateLimelight(
-    LimelightHelpers.PoseEstimate estimate,
-    double omega,
-    VisionCandidate currentBest,
-    Pose2d currentPose) {
-
-    if (estimate == null || estimate.tagCount == 0) {
-        SmartDashboard.putString("Vision/RejectionReason", "Null or no tags");
-        return currentBest;
-    }
-
-    // --------- Basic sanity checks ---------
-
-    Pose2d pose = estimate.pose;
-
-    if (!isPoseInsideField(pose)) {
-        SmartDashboard.putString("Vision/RejectionReason", "Outside field bounds");
-        return currentBest;
-    }
-
-    if (Math.abs(omega) > 2.0) {
-        SmartDashboard.putString("Vision/RejectionReason", "Rotating too fast");
-        return currentBest;
-    }
-
-    if (estimate.avgTagDist > 6.5) {
-        SmartDashboard.putString("Vision/RejectionReason", "Tag too far (multi)");
-        return currentBest;
-    }
-
-    // Single-tag distance cap
-    if (estimate.tagCount == 1 && estimate.avgTagDist > 4.0) {
-        SmartDashboard.putString("Vision/RejectionReason", "Tag too far (single)");
-        return currentBest;
-    }
-
-    // Tighter ambiguity threshold for single-tag
-    if (estimate.rawFiducials != null
-            && estimate.rawFiducials.length > 0
-            && estimate.tagCount == 1
-            && estimate.rawFiducials[0].ambiguity > 0.10) {
-        SmartDashboard.putString("Vision/RejectionReason", "Ambiguity too high (single)");
-        return currentBest;
-    }
-
-    // Standard ambiguity threshold for multi-tag
-    if (estimate.rawFiducials != null
-            && estimate.rawFiducials.length > 0
-            && estimate.tagCount >= 2
-            && estimate.rawFiducials[0].ambiguity > 0.25) {
-        SmartDashboard.putString("Vision/RejectionReason", "Ambiguity too high (multi)");
-        return currentBest;
-    }
-
-    // Plausibility gate - only active after odometry has been seeded
-    if (odometrySeeded) {
-        double timeSinceLastVision = Timer.getFPGATimestamp() - lastAcceptedVisionTimestamp;
-        boolean visionStale = timeSinceLastVision > VISION_STALE_SECONDS;
-
-        double distanceFromCurrent =
-            pose.getTranslation().getDistance(currentPose.getTranslation());
-
-        double maxPlausibleJump = (estimate.tagCount >= 2) ? 1.0 : 0.5;
-
-        if (!visionStale && distanceFromCurrent > maxPlausibleJump) {
-            SmartDashboard.putString("Vision/RejectionReason",
-                "Plausibility gate (dist=" + String.format("%.2f", distanceFromCurrent) + "m)");
-            return currentBest;
+            // Even when stale, single-tag wild jumps are not trustworthy
+            if (visionStale && estimate.tagCount == 1 && distanceFromCapture > 2.0) {
+                SmartDashboard.putString("Vision/RejectionReason",
+                    "Stale single-tag jump too large (dist=" + String.format("%.2f", distanceFromCapture) + "m)");
+                return currentBest;
+            }
         }
 
-        // Even when stale, don't accept single-tag wild jumps
-        if (visionStale && estimate.tagCount == 1 && distanceFromCurrent > 2.0) {
-            SmartDashboard.putString("Vision/RejectionReason",
-                "Stale single-tag jump too large (dist=" + String.format("%.2f", distanceFromCurrent) + "m)");
-            return currentBest;
+        // ---- Dynamic Standard Deviations ----
+
+        // Use quadratic distance scaling: localization error grows roughly with
+        // distance², so trust distant tags much less than nearby ones.
+        double d = estimate.avgTagDist;
+        double xyStdDev = 0.005 * d * d;
+        double rotStdDev = 0.01 * d * d;  // more conservative than 0.003 to reduce heading contamination
+
+        // Multi-tag bonus: tighter geometry constraint reduces both XY and rotation error
+        if (estimate.tagCount >= 2) {
+            xyStdDev *= 0.6;
+            rotStdDev *= 0.6;
         }
-    }
 
-    // --------- Dynamic Standard Deviations ---------
+        // Single-tag: inflate heavily and pin rotation to 9999 so the Kalman filter
+        // ignores the heading component entirely (gyro is more trustworthy than a
+        // single-tag rotation solve, especially with MegaTag2 active).
+        if (estimate.tagCount == 1) {
+            xyStdDev *= 4.0;
+            rotStdDev = 9999.0;
+        }
 
-    double distanceFactor = estimate.avgTagDist;
+        // Clamp minimum trust floors
+        xyStdDev = Math.max(xyStdDev, 0.02);   // ~2 cm minimum — don't over-trust even close tags
+        rotStdDev = Math.max(rotStdDev, 0.05); // ~3° minimum — gyro is more reliable than this threshold
 
-    double xyStdDev = 0.015 * distanceFactor;
-    double rotStdDev = 0.01 * distanceFactor;
+        var stdDevs = VecBuilder.fill(xyStdDev, xyStdDev, rotStdDev);
 
-    // Multi-tag bonus
-    if (estimate.tagCount >= 2) {
-        xyStdDev *= 0.6;
-        rotStdDev *= 0.6;
-    }
+        // ---- Quality Scoring ----
 
-    // Single-tag: inflate std devs heavily, don't update rotation
-    if (estimate.tagCount == 1) {
-        xyStdDev *= 4.0;
-        rotStdDev = 9999.0;
-    }
-
-    // Clamp minimum trust floor
-    xyStdDev = Math.max(xyStdDev, 0.02);
-    rotStdDev = Math.max(rotStdDev, 0.01);
-
-    var stdDevs = VecBuilder.fill(xyStdDev, xyStdDev, rotStdDev);
-
-    // --------- Quality Scoring ---------
-
-    double score =
+        double score =
             (estimate.tagCount * 2.0)
             - (estimate.avgTagDist * 0.4)
-            - (getAmbiguityPenalty(estimate) * 3.0);
+            - (worstAmbiguity * 3.0); // reuse already-computed worst ambiguity
 
-    if (currentBest == null || score > currentBest.score) {
-        SmartDashboard.putString("Vision/RejectionReason", "Accepted");
-        return new VisionCandidate(
+        if (currentBest == null || score > currentBest.score) {
+            SmartDashboard.putString("Vision/RejectionReason", "Accepted");
+            return new VisionCandidate(
                 pose,
                 estimate.timestampSeconds,
                 stdDevs,
                 score,
                 estimate.tagCount
-        );
+            );
+        }
+
+        return currentBest;
     }
 
-    return currentBest;
-}
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
 
-private boolean isPoseInsideField(Pose2d pose) {
-    return pose.getX() > 0.0
+    private boolean isPoseInsideField(Pose2d pose) {
+        return pose.getX() > 0.0
             && pose.getX() < fieldLength
             && pose.getY() > 0.0
             && pose.getY() < fieldWidth;
-}
-
-private double getAmbiguityPenalty(LimelightHelpers.PoseEstimate estimate) {
-    if (estimate.rawFiducials == null || estimate.rawFiducials.length == 0)
-        return 0.0;
-
-    double worst = 0.0;
-    for (var f : estimate.rawFiducials) {
-        worst = Math.max(worst, f.ambiguity);
     }
-    return worst;
-}
 
-private static class VisionCandidate {
-    public final Pose2d pose;
-    public final double timestamp;
-    public final Matrix<N3, N1> stdDevs;
-    public final double score;
-    public final int tagCount;
+    /**
+     * Returns the worst (highest) ambiguity across all raw fiducials in the estimate.
+     * Checking only index [0] misses high-ambiguity secondary tags in multi-tag frames.
+     */
+    private double getAmbiguityPenalty(LimelightHelpers.PoseEstimate estimate) {
+        if (estimate.rawFiducials == null || estimate.rawFiducials.length == 0)
+            return 0.0;
 
-    public VisionCandidate(
+        double worst = 0.0;
+        for (var f : estimate.rawFiducials) {
+            worst = Math.max(worst, f.ambiguity);
+        }
+        return worst;
+    }
+
+    // -------------------------------------------------------------------------
+    // VisionCandidate record
+    // -------------------------------------------------------------------------
+
+    private static class VisionCandidate {
+        public final Pose2d pose;
+        public final double timestamp;
+        public final Matrix<N3, N1> stdDevs;
+        public final double score;
+        public final int tagCount;
+
+        public VisionCandidate(
             Pose2d pose,
             double timestamp,
             Matrix<N3, N1> stdDevs,
             double score,
-            int tagCount) {
-        this.pose = pose;
-        this.timestamp = timestamp;
-        this.stdDevs = stdDevs;
-        this.score = score;
-        this.tagCount = tagCount;
+            int tagCount
+        ) {
+            this.pose = pose;
+            this.timestamp = timestamp;
+            this.stdDevs = stdDevs;
+            this.score = score;
+            this.tagCount = tagCount;
+        }
     }
-}
 }

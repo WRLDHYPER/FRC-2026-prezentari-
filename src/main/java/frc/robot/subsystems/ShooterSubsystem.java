@@ -1,21 +1,16 @@
 package frc.robot.subsystems;
 
-import java.util.Map;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.revrobotics.spark.SparkFlex;
-import com.revrobotics.spark.SparkBase.ControlType;
 import com.revrobotics.spark.SparkBase.PersistMode;
 import com.revrobotics.spark.SparkBase.ResetMode;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
-import edu.wpi.first.networktables.GenericEntry;
-import edu.wpi.first.wpilibj.shuffleboard.Shuffleboard;
-import edu.wpi.first.wpilibj.shuffleboard.ShuffleboardTab;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
@@ -31,8 +26,8 @@ public class ShooterSubsystem extends SubsystemBase {
     private SparkFlexConfig rightMotorConfig = new SparkFlexConfig();
 
     private boolean isHoodHoming = false;
-    private static final double homingSpeed = -0.1;
-    private static final double homingCurrentThreshold = 20;
+    private static final double homingSpeed = -0.05;
+    private static final double homingCurrentThreshold = 15;
     
     private final PositionVoltage positionVoltageControl 
     = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
@@ -83,7 +78,6 @@ public class ShooterSubsystem extends SubsystemBase {
             }
         }   
 
-        SmartDashboard.putNumber("Shooter Motor Output", leftMotor.getAppliedOutput());
         SmartDashboard.putNumber("Shooter/Shooter Output", leftMotor.getAppliedOutput());
         SmartDashboard.putNumber("Shooter/Shooter Current", leftMotor.getOutputCurrent());
         SmartDashboard.putNumber("Shooter/Hood Position", hoodMotor.getPosition().getValueAsDouble());

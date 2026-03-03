@@ -46,6 +46,17 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     private final double fieldLength = layout.getFieldLength();
     private final double fieldWidth = layout.getFieldWidth();
 
+    // ---- Vision state ----
+    private boolean odometrySeeded = false;
+    private double lastAcceptedVisionTimestamp = 0.0;
+    private static final double VISION_STALE_SECONDS = 2.0;
+
+    /**
+     * Maximum linear speed (m/s) above which vision updates are rejected.
+     * Motion blur and tag resolution degrade significantly above this threshold.
+     */
+    private static final double MAX_VISION_SPEED_MPS = 4.0;
+
     private static final double kSimLoopPeriod = 0.004; // 4 ms
     private Notifier m_simNotifier = null;
     private double m_lastSimTime;
@@ -121,20 +132,6 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     /* The SysId routine to test */
     private SysIdRoutine m_sysIdRoutineToApply = m_sysIdRoutineTranslation;
-
-    // -------------------------------------------------------------------------
-    // Vision state
-    // -------------------------------------------------------------------------
-    private boolean odometrySeeded = false;
-    private double lastAcceptedVisionTimestamp = 0.0;
-    private static final double VISION_STALE_SECONDS = 2.0;
-
-    /**
-     * Maximum linear speed (m/s) above which vision updates are rejected.
-     * Motion blur and tag resolution degrade significantly above this threshold.
-     * Tune to match your camera/tag setup.
-     */
-    private static final double MAX_VISION_SPEED_MPS = 4.0;
 
     /**
      * Constructs a CTRE SwerveDrivetrain using the specified constants.
@@ -540,10 +537,10 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         // ---- Dynamic Standard Deviations ----
 
         // Use quadratic distance scaling: localization error grows roughly with
-        // distance², so trust distant tags much less than nearby ones.
+        // distance*2, so trust distant tags much less than nearby ones.
         double d = estimate.avgTagDist;
         double xyStdDev = 0.005 * d * d;
-        double rotStdDev = 0.01 * d * d;  // more conservative than 0.003 to reduce heading contamination
+        double rotStdDev = 0.01 * d * d;
 
         // Multi-tag bonus: tighter geometry constraint reduces both XY and rotation error
         if (estimate.tagCount >= 2) {
@@ -561,7 +558,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
         // Clamp minimum trust floors
         xyStdDev = Math.max(xyStdDev, 0.02);   // ~2 cm minimum — don't over-trust even close tags
-        rotStdDev = Math.max(rotStdDev, 0.05); // ~3° minimum — gyro is more reliable than this threshold
+        rotStdDev = Math.max(rotStdDev, 0.05); // ~3° minimum - gyro is more reliable than this threshold
 
         var stdDevs = VecBuilder.fill(xyStdDev, xyStdDev, rotStdDev);
 

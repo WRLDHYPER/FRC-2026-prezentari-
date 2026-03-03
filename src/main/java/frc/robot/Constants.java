@@ -11,9 +11,11 @@ public final class Constants {
 
     // PID for Shoot Command autoaim
     public final class HeadingPIDConstants {
-        public static final double kP = 5.0;
-        public static final double kI = 0.0;
-        public static final double kD = 0.25;
+        public static final double kP = 10.0;
+        public static final double kI = 0.01;
+        public static final double kD = 0.5;
+        public static final double kMaxAngularVelocity = 8.0;      // rad/s
+        public static final double kMaxAngularAcceleration = 10.0;  // rad/s*2
     }
 
     // PID for teleoperated heading lock
@@ -32,6 +34,8 @@ public final class Constants {
         public static final double kCollectSpeed = 0.7;
         public static final double kEjectSpeed = -0.7;
 
+        public static final double kIntakeStartTime = 0.25;
+
         // Pivot positions
         public static final double kStowedPos = 30;
         public static final double kSecondRetractPos = 30;
@@ -40,6 +44,11 @@ public final class Constants {
 
         // Motor to CANCoder ratio
         public static final double kMotorToCoderRatio = 37.5;
+
+        // Pivot stall protection
+        public static final double kPivotStallCurrentThreshold = 40.0;
+        public static final double kPivotInrushDebounceTime = 0.25;
+        public static final double kPivotAtTargetTolerance = 1.0;
     }
 
     public final class ClimbConstants {

@@ -6,12 +6,15 @@ import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.auto.NamedCommands;
 import com.pathplanner.lib.commands.FollowPathCommand;
+import com.pathplanner.lib.events.EventTrigger;
+
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
+import edu.wpi.first.wpilibj2.command.WaitCommand;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.robot.Constants.HeadingLockConstants;
@@ -37,9 +40,8 @@ public class RobotContainer {
     public final TransferSubsystem transferSubsystem = new TransferSubsystem();
     public final ShooterSubsystem shooterSubsystem = new ShooterSubsystem();
     public final ClimbSubsystem climbSubsystem = new ClimbSubsystem();
-    public final ShootCommand shootCommand 
-    = new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem, 
-    drivetrain, () -> -driver.getLeftY(), () -> -driver.getLeftX());
+    private final ShootCommand shootCommand
+        = new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem, drivetrain);
 
     private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
         .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
@@ -53,34 +55,43 @@ public class RobotContainer {
 
     public RobotContainer() {
         // ---- For PathPlanner autonomous routines ----
-        NamedCommands.registerCommand("StartAndExtendIntake", 
+        NamedCommands.registerCommand("StartAndExtendIntakeCommand", 
             Commands.sequence(
-                new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed)),
-                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos))
+                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos)),
+                new WaitCommand(IntakeConstants.kIntakeStartTime),
+                new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed))
             )
         );
 
-        NamedCommands.registerCommand("StopAndStowIntake",
+        new EventTrigger("StartAndExtendIntakeTrigger").onTrue(
+            Commands.sequence(
+                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos)),
+                new WaitCommand(IntakeConstants.kIntakeStartTime),
+                new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed))
+            )
+        );
+
+        NamedCommands.registerCommand("StopAndStowIntakeCommand",
             Commands.sequence(
                 new InstantCommand(() -> intakeSubsystem.stopIntake()),
                 new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos))
             )
         );
 
-        NamedCommands.registerCommand("StopIntake",
+        NamedCommands.registerCommand("StopIntakeCommand",
             new InstantCommand(() -> intakeSubsystem.stopIntake()) 
         );
 
-        NamedCommands.registerCommand("ShootForSetTime",
+        NamedCommands.registerCommand("ShootCommand",
             new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem,
-            drivetrain, () -> -driver.getLeftY(), () -> -driver.getLeftX()).withTimeout(7) 
+            drivetrain)
         );
 
-        NamedCommands.registerCommand("DeployClimb",
+        NamedCommands.registerCommand("DeployClimbCommand",
             new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kDeployPos))
         );
 
-        NamedCommands.registerCommand("ClimbAuto",
+        NamedCommands.registerCommand("ClimbAutoCommand",
             new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kClimAutoPos))
         );
 
@@ -111,21 +122,12 @@ public class RobotContainer {
         drivetrain.registerTelemetry(logger::telemeterize);
 
         // ---- Driver bindings ----
-        // Drive with heading lock (hold R1)
-        driver.R1().whileTrue(
-            drivetrain.applyRequest(() ->
-                headingRequest
-                    .withVelocityX(-driver.getLeftY() * MaxSpeed)
-                    .withVelocityY(-driver.getLeftX() * MaxSpeed)
-                    .withTargetDirection(Rotation2d.fromDegrees(0))
-            )
-        );
-
         // Start and extend intake
         driver.cross().onTrue(
             Commands.sequence(
-                new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed)),
-                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos))
+                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos)),
+                new WaitCommand(IntakeConstants.kIntakeStartTime),
+                new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed))
             )
         );
 
@@ -141,9 +143,16 @@ public class RobotContainer {
         );
 
         // Automated shooting command
-        driver.L1().whileTrue(
-            new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem,
-            drivetrain, () -> -driver.getLeftY(), () -> -driver.getLeftX())
+        driver.L1().whileTrue(shootCommand);
+
+        // Drive with heading lock (hold R1)
+        driver.R1().whileTrue(
+            drivetrain.applyRequest(() ->
+                headingRequest
+                    .withVelocityX(-driver.getLeftY() * MaxSpeed)
+                    .withVelocityY(-driver.getLeftX() * MaxSpeed)
+                    .withTargetDirection(Rotation2d.fromDegrees(0))
+            )
         );
 
         // Reset hood position

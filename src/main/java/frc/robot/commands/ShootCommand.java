@@ -1,10 +1,10 @@
 package frc.robot.commands;
 
-import java.util.function.DoubleSupplier;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.PIDController;
+import edu.wpi.first.math.controller.ProfiledPIDController;
+import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
@@ -20,7 +20,6 @@ import frc.robot.subsystems.CommandSwerveDrivetrain;
 import frc.robot.subsystems.IntakeSubsystem;
 import frc.robot.subsystems.ShooterSubsystem;
 import frc.robot.subsystems.TransferSubsystem;
-import frc.robot.util.TunablePID;
 
 public class ShootCommand extends Command {
 
@@ -31,79 +30,66 @@ public class ShootCommand extends Command {
 
     private SwerveRequest.RobotCentric drive
         = new SwerveRequest.RobotCentric().withDriveRequestType(DriveRequestType.OpenLoopVoltage);
+    // X-lock request: steers all four modules into an X pattern to resist pushing
+    private SwerveRequest.SwerveDriveBrake xLock = new SwerveRequest.SwerveDriveBrake();
 
-    // All distances are in meters, all angles are in radians
+    // All distances are in meters - all angles are in radians
     private Pose2d hubPose;
     private double targetVoltage;
     private double targetHoodPos;
-    private double targetRotationSpeed;
     private Rotation2d targetHeading;
-    private double xSpeedLimiter = 0.5;
-    private double ySpeedLimiter = 0.5;
-    private DoubleSupplier xSpeed, ySpeed;
 
     private Timer warmUpShooterTimer = new Timer();
-    /**
-     * Started only after the shooter has warmed up, not at command init.
-     * This ensures the alignment timeout doesn't expire before warmup is even done,
-     * which would cause the robot to always fire by timeout rather than by heading alignment.
-     */
     private Timer waitSetPointTimer = new Timer();
-    private boolean waitSetPointTimerStarted = false;
-
     private Timer pivotMoveTimer = new Timer();
-    private double timeToWarmUp = 1.0;
-    private double timeToWaitSetPoint = 1.0;
+    private double timeToWarmUp = 0.5;
+    private double timeToWaitSetPoint = 1.25;
     private double timeToFirstPivot = 3.0;
     private double timeToSecondPivot = 5.0;
 
-    private PIDController headingController
-        = new PIDController(HeadingPIDConstants.kP, HeadingPIDConstants.kI, HeadingPIDConstants.kD);
-
-    // For live PID tuning
-    // private TunablePID tunableHeading
-    // = new TunablePID("HeadingPID", HeadingPIDConstants.kP, HeadingPIDConstants.kI, HeadingPIDConstants.kD);
+    private ProfiledPIDController headingController = new ProfiledPIDController(
+        HeadingPIDConstants.kP, HeadingPIDConstants.kI, HeadingPIDConstants.kD,
+        new TrapezoidProfile.Constraints(
+            HeadingPIDConstants.kMaxAngularVelocity,
+            HeadingPIDConstants.kMaxAngularAcceleration
+        )
+    );
 
     public ShootCommand(ShooterSubsystem shooterSubsystem, TransferSubsystem transferSubsystem,
-        IntakeSubsystem intakeSubsystem, CommandSwerveDrivetrain driveSubsystem,
-        DoubleSupplier xSpeed, DoubleSupplier ySpeed) {
+        IntakeSubsystem intakeSubsystem, CommandSwerveDrivetrain driveSubsystem) {
         this.shooterSubsystem = shooterSubsystem;
         this.transferSubsystem = transferSubsystem;
         this.intakeSubsystem = intakeSubsystem;
         this.driveSubsystem = driveSubsystem;
-        this.xSpeed = xSpeed;
-        this.ySpeed = ySpeed;
         addRequirements(shooterSubsystem, transferSubsystem, intakeSubsystem, driveSubsystem);
     }
 
     @Override
     public void initialize() {
+        // Safe default to blue if alliance is unavailable
         var alliance = DriverStation.getAlliance();
-
-        if (alliance.isPresent()) {
-            hubPose = alliance.get() == DriverStation.Alliance.Red
-                ? Constants.kRedHubPose
-                : Constants.kBlueHubPose;
-        }
+        hubPose = (alliance.isPresent() && alliance.get() == DriverStation.Alliance.Red)
+            ? Constants.kRedHubPose
+            : Constants.kBlueHubPose;
 
         headingController.enableContinuousInput(-Math.PI, Math.PI);
-        headingController.setTolerance(Math.toRadians(1));
+        headingController.setTolerance(Math.toRadians(1.25));
+        headingController.reset(driveSubsystem.getState().Pose.getRotation().getRadians());
 
         warmUpShooterTimer.restart();
+        waitSetPointTimer.restart();
         pivotMoveTimer.restart();
         intakeSubsystem.stopIntake();
     }
 
     @Override
     public void execute() {
-        // For live PID tuning
-        // tunableHeading.updateController(headingController);
-
         if (pivotMoveTimer.hasElapsed(timeToFirstPivot))
             intakeSubsystem.pivotIntake(IntakeConstants.kFirstRetractPos);
 
         if (pivotMoveTimer.hasElapsed(timeToSecondPivot)) {
             intakeSubsystem.pivotIntake(IntakeConstants.kSecondRetractPos);
+            intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed);
         }
 
         Pose2d robotPose = driveSubsystem.getState().Pose;
@@ -118,41 +104,41 @@ public class ShootCommand extends Command {
         // Lock heading to the hub
         Translation2d deltaAngle = hubPose.getTranslation().minus(robotPose.getTranslation());
         targetHeading = deltaAngle.getAngle();
-        targetRotationSpeed = MathUtil.clamp(
+        double rotationSpeed = MathUtil.clamp(
             headingController.calculate(robotPose.getRotation().getRadians(), targetHeading.getRadians()),
-            -7.0, 7.0
+            -HeadingPIDConstants.kMaxAngularVelocity, HeadingPIDConstants.kMaxAngularVelocity
         );
 
-        if (warmUpShooterTimer.hasElapsed(timeToWarmUp)) {
-            if (!waitSetPointTimerStarted) {
-                waitSetPointTimer.restart();
-                waitSetPointTimerStarted = true;
-            }
+        boolean shooterWarmedUp = warmUpShooterTimer.hasElapsed(timeToWarmUp);
+        // waitSetPointTimer fallback: fire the shot if heading takes too long to settle
+        boolean headingReady = headingController.atSetpoint() || waitSetPointTimer.hasElapsed(timeToWaitSetPoint);
+        boolean isShooting = shooterWarmedUp && headingReady;
 
-            if (headingController.atSetpoint() || waitSetPointTimer.hasElapsed(timeToWaitSetPoint)) {
-                transferSubsystem.runTransfer(TransferConstants.kSpindexerSpeed, TransferConstants.kFeederSpeed);
-            }
+        if (isShooting) {
+            // Shooter is firing: X-lock the modules to resist being pushed off target
+            driveSubsystem.setControl(xLock);
+            transferSubsystem.runTransfer(TransferConstants.kSpindexerSpeed, TransferConstants.kFeederSpeed);
+        } else {
+            // Still warming up or aligning
+            driveSubsystem.setControl(
+                drive.withVelocityX(0)
+                    .withVelocityY(0)
+                    .withRotationalRate(rotationSpeed)
+            );
         }
 
-        driveSubsystem.setControl(
-            drive.withVelocityX(xSpeed.getAsDouble() * xSpeedLimiter)
-                .withVelocityY(ySpeed.getAsDouble() * ySpeedLimiter)
-                .withRotationalRate(targetRotationSpeed)
-        );
-
+        SmartDashboard.putBoolean("ShootCommand/ShooterWarmedUp", shooterWarmedUp);
+        SmartDashboard.putBoolean("ShootCommand/HeadingAtSetpoint", headingReady);
+        SmartDashboard.putBoolean("ShootCommand/IsShooting", isShooting);
         SmartDashboard.putNumber("ShootCommand/Target voltage", targetVoltage);
         SmartDashboard.putNumber("ShootCommand/Target hood pos", targetHoodPos);
         SmartDashboard.putNumber("ShootCommand/Distance to hub", distanceToHub);
         SmartDashboard.putNumber("ShootCommand/Angle to hub", Math.toDegrees(headingController.getPositionError()));
-        SmartDashboard.putBoolean("ShootCommand/ShooterWarmedUp", warmUpShooterTimer.hasElapsed(timeToWarmUp));
-        SmartDashboard.putBoolean("ShootCommand/HeadingAtSetpoint", headingController.atSetpoint());
-        SmartDashboard.putNumber("ShootCommand/WaitSetpointTimeRemaining",
-            waitSetPointTimerStarted ? Math.max(0, timeToWaitSetPoint - waitSetPointTimer.get()) : timeToWaitSetPoint);
-        // For live PID tuning
-        // SmartDashboard.putNumber("HeadingPID/Setpoint", targetHeading.getRadians());
-        // SmartDashboard.putNumber("HeadingPID/Measurement", robotPose.getRotation().getRadians());
-        // SmartDashboard.putNumber("HeadingPID/Error", headingController.getError());
-        // SmartDashboard.putNumber("HeadingPID/Output", targetRotationSpeed);
+        SmartDashboard.putNumber("ShootCommand/Angular velocity error", Math.toDegrees(headingController.getVelocityError()));
+        SmartDashboard.putNumber("HeadingPID/Setpoint", targetHeading.getRadians());
+        SmartDashboard.putNumber("HeadingPID/Measurement", robotPose.getRotation().getRadians());
+        SmartDashboard.putNumber("HeadingPID/Error", headingController.getPositionError());
+        SmartDashboard.putNumber("HeadingPID/Output", rotationSpeed);
     }
 
     @Override
@@ -161,11 +147,11 @@ public class ShootCommand extends Command {
         warmUpShooterTimer.reset();
         waitSetPointTimer.stop();
         waitSetPointTimer.reset();
-        waitSetPointTimerStarted = false;
         pivotMoveTimer.stop();
         pivotMoveTimer.reset();
 
         shooterSubsystem.stopShooter();
         transferSubsystem.stopTransfer();
+        intakeSubsystem.stopIntake();
     }
 }

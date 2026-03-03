@@ -1,5 +1,7 @@
 package frc.robot.util;
 
+import edu.wpi.first.math.controller.PIDController;
+import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 
 public class TunablePID {
@@ -18,8 +20,22 @@ public class TunablePID {
         SmartDashboard.putNumber(key + "/kD", kD);
     }
 
-    // Call this in execute() and it will update the controller if values changed
-    public void updateController(edu.wpi.first.math.controller.PIDController controller) {
+    // Overload for standard PIDController
+    public void updateController(PIDController controller) {
+        double newP = SmartDashboard.getNumber(key + "/kP", kP);
+        double newI = SmartDashboard.getNumber(key + "/kI", kI);
+        double newD = SmartDashboard.getNumber(key + "/kD", kD);
+
+        if (newP != kP || newI != kI || newD != kD) {
+            kP = newP;
+            kI = newI;
+            kD = newD;
+            controller.setPID(kP, kI, kD);
+        }
+    }
+
+    // Overload for ProfiledPIDController
+    public void updateController(ProfiledPIDController controller) {
         double newP = SmartDashboard.getNumber(key + "/kP", kP);
         double newI = SmartDashboard.getNumber(key + "/kI", kI);
         double newD = SmartDashboard.getNumber(key + "/kD", kD);

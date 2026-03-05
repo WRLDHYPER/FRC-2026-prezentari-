@@ -76,6 +76,9 @@ public final class Constants {
         public static final int kRightMotorID = 5;
         public static final int kHoodMotorID = 18;
 
+        // Idle voltage to keep flywheel spinning between shots
+        public static final double kIdleVoltage = 2.0;
+
         // Fixed shooter speeds and angle
         public static final double kCloseShootVoltage = 6.0;
         public static final double kTowerShootVoltage = 6.2;

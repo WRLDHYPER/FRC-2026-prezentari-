@@ -7,6 +7,7 @@ package frc.robot;
 import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import frc.robot.util.HubShiftUtil;
 import frc.robot.util.LimelightHelpers;
 
 public class Robot extends TimedRobot {
@@ -22,6 +23,7 @@ public class Robot extends TimedRobot {
     @Override
     public void robotPeriodic() {
         CommandScheduler.getInstance().run();
+        HubShiftUtil.getInstance().update();
     }
 
     @Override
@@ -53,6 +55,7 @@ public class Robot extends TimedRobot {
         if (m_autonomousCommand != null) {
             CommandScheduler.getInstance().cancel(m_autonomousCommand);
         }
+        HubShiftUtil.getInstance().teleopStart();
     }
 
     @Override

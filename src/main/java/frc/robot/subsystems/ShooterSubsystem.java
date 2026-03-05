@@ -50,6 +50,11 @@ public class ShooterSubsystem extends SubsystemBase {
         hoodMotor.setControl(positionVoltageControl.withPosition(0));
     }
 
+    public void idleShooter() {
+        leftMotor.setVoltage(ShooterConstants.kIdleVoltage);
+        hoodMotor.setControl(positionVoltageControl.withPosition(0));
+    }
+
     public double calculateShotVoltage(double distanceMeters) {
         return ShooterConstants.voltageMap.get(distanceMeters);
     }

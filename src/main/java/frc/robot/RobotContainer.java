@@ -8,7 +8,10 @@ import com.pathplanner.lib.auto.NamedCommands;
 import com.pathplanner.lib.commands.FollowPathCommand;
 import com.pathplanner.lib.events.EventTrigger;
 
+import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.wpilibj.GenericHID.RumbleType;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -17,6 +20,8 @@ import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.WaitCommand;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
+import edu.wpi.first.wpilibj2.command.button.Trigger;
+import frc.robot.util.HubShiftUtil;
 import frc.robot.Constants.HeadingLockConstants;
 import frc.robot.Constants.IntakeConstants;
 import frc.robot.Constants.ClimbConstants;
@@ -46,8 +51,15 @@ public class RobotContainer {
     private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
         .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
         .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
-    private final SwerveRequest.FieldCentricFacingAngle headingRequest = new SwerveRequest.FieldCentricFacingAngle()
-    .withHeadingPID(HeadingLockConstants.kP, HeadingLockConstants.kI, HeadingLockConstants.kD); // Heading lock request
+    // Heading lock: separate request with no rotational deadband so the PID can make small corrections
+    private final SwerveRequest.FieldCentric headingLockDrive = new SwerveRequest.FieldCentric()
+        .withDeadband(MaxSpeed * 0.1)
+        .withDriveRequestType(DriveRequestType.OpenLoopVoltage);
+    private final PIDController headingLockPID = new PIDController(
+        HeadingLockConstants.kP, HeadingLockConstants.kI, HeadingLockConstants.kD);
+    { headingLockPID.enableContinuousInput(-Math.PI, Math.PI); }
+
+    private double headingLockTarget = 0;
 
     private final Telemetry logger = new Telemetry(MaxSpeed);
 
@@ -145,13 +157,28 @@ public class RobotContainer {
         // Automated shooting command
         driver.L1().whileTrue(shootCommand);
 
-        // Drive with heading lock (hold R1)
+        // Drive with heading lock (hold R1) — snaps to 0° or 180° based on current heading
         driver.R1().whileTrue(
-            drivetrain.applyRequest(() ->
-                headingRequest
-                    .withVelocityX(-driver.getLeftY() * MaxSpeed)
-                    .withVelocityY(-driver.getLeftX() * MaxSpeed)
-                    .withTargetDirection(Rotation2d.fromDegrees(0))
+            Commands.startRun(
+                () -> {
+                    Rotation2d current = drivetrain.getState().Pose.getRotation();
+                    double distTo0   = Math.abs(current.minus(Rotation2d.fromDegrees(  0)).getDegrees());
+                    double distTo180 = Math.abs(current.minus(Rotation2d.fromDegrees(180)).getDegrees());
+                    headingLockTarget = distTo0 <= distTo180 ? 0 : 180;
+                },
+                () -> drivetrain.setControl(
+                    headingLockDrive
+                        .withVelocityX(-driver.getLeftY() * MaxSpeed)
+                        .withVelocityY(-driver.getLeftX() * MaxSpeed)
+                        .withRotationalRate(MathUtil.clamp(
+                            headingLockPID.calculate(
+                                drivetrain.getState().Pose.getRotation().getRadians(),
+                                Math.toRadians(headingLockTarget)
+                            ),
+                            -MaxAngularRate, MaxAngularRate
+                        ))
+                ),
+                drivetrain
             )
         );
 
@@ -169,6 +196,15 @@ public class RobotContainer {
 
         // Stow climb
         driver.PS().onTrue(new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kHomePos)));
+
+        // Rumble 5 seconds before the next active hub shift
+        new Trigger(() -> {
+            double secs = HubShiftUtil.getInstance().getSecondsUntilNextActiveShift();
+            return secs > 0 && secs <= HubShiftUtil.RUMBLE_WARNING_SECS;
+        }).whileTrue(Commands.runEnd(
+            () -> driver.getHID().setRumble(RumbleType.kBothRumble, 1.0),
+            () -> driver.getHID().setRumble(RumbleType.kBothRumble, 0.0)
+        ));
 
         // ---- Operator bindings ----
     }

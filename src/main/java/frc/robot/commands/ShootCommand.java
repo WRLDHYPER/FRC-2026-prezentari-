@@ -43,7 +43,7 @@ public class ShootCommand extends Command {
     private Timer waitSetPointTimer = new Timer();
     private Timer pivotMoveTimer = new Timer();
     private double timeToWarmUp = 0.5;
-    private double timeToWaitSetPoint = 1.25;
+    private double timeToWaitSetPoint = 1;
     private double timeToFirstPivot = 3.0;
     private double timeToSecondPivot = 5.0;
 
@@ -150,7 +150,7 @@ public class ShootCommand extends Command {
         pivotMoveTimer.stop();
         pivotMoveTimer.reset();
 
-        shooterSubsystem.stopShooter();
+        shooterSubsystem.idleShooter();
         transferSubsystem.stopTransfer();
         intakeSubsystem.stopIntake();
     }

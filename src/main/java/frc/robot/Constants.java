@@ -37,10 +37,10 @@ public final class Constants {
         public static final double kIntakeStartTime = 0.25;
 
         // Pivot positions
-        public static final double kStowedPos = 30;
-        public static final double kSecondRetractPos = 30;
-        public static final double kFirstRetractPos = 12;
-        public static final double kIntakePos = 3.8;
+        public static final double kStowedPos = 1.80;
+        public static final double kSecondRetractPos = 1.79;
+        public static final double kFirstRetractPos = 1.4;
+        public static final double kIntakePos = 1.1;
 
         // Motor to CANCoder ratio
         public static final double kMotorToCoderRatio = 37.5;

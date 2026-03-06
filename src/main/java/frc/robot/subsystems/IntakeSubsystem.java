@@ -3,6 +3,7 @@ package frc.robot.subsystems;
 import frc.robot.Constants;
 import frc.robot.Constants.IntakeConstants;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.revrobotics.spark.SparkFlex;
@@ -122,8 +123,11 @@ public class IntakeSubsystem extends SubsystemBase {
         talonFXConfigs.MotionMagic.MotionMagicCruiseVelocity = 25; // rotations/sec
         talonFXConfigs.MotionMagic.MotionMagicAcceleration = 25;   // rotations/sec²
 
+        talonFXConfigs.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder;
+        talonFXConfigs.Feedback.FeedbackRemoteSensorID = IntakeConstants.kCANcoderID;
+        talonFXConfigs.Feedback.RotorToSensorRatio = IntakeConstants.kMotorToCoderRatio;
+
         pivotMotor.getConfigurator().apply(talonFXConfigs);
-        pivotMotor.setPosition((pivotCANcoder.getAbsolutePosition().getValueAsDouble() * IntakeConstants.kMotorToCoderRatio));
     }
 
     private void configureIntakeMotor() {

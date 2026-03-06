@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "WebFetch(domain:github.wpilib.org)"
+      "WebFetch(domain:github.wpilib.org)",
+      "WebFetch(domain:firstfrc.blob.core.windows.net)",
+      "WebFetch(domain:www.frcmanual.com)",
+      "WebFetch(domain:studylib.net)"
     ]
   }
 }

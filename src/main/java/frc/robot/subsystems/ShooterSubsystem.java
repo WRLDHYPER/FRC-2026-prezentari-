@@ -1,10 +1,14 @@
 package frc.robot.subsystems;
 
+import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.units.measure.Current;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.PersistMode;
 import com.revrobotics.ResetMode;
@@ -28,13 +32,18 @@ public class ShooterSubsystem extends SubsystemBase {
     private boolean isHoodHoming = false;
     private static final double homingSpeed = -0.05;
     private static final double homingCurrentThreshold = 15;
-    
-    private final PositionVoltage positionVoltageControl 
+
+    private final PositionVoltage positionVoltageControl
     = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
+
+    private final StatusSignal<Angle> hoodPos;
+    private final StatusSignal<Current> hoodStatorCurrent;
 
     public ShooterSubsystem() {
         configureHoodMotor();
         configureShooterMotors();
+        hoodPos = hoodMotor.getPosition();
+        hoodStatorCurrent = hoodMotor.getStatorCurrent();
     }
 
     public void setVoltage(double voltage) {
@@ -70,8 +79,10 @@ public class ShooterSubsystem extends SubsystemBase {
     @Override
     public void periodic() {
         // Hood homing routine
+        BaseStatusSignal.refreshAll(hoodPos, hoodStatorCurrent);
+
         if (isHoodHoming) {
-            double current = hoodMotor.getStatorCurrent().getValueAsDouble();
+            double current = hoodStatorCurrent.getValueAsDouble();
             SmartDashboard.putNumber("Shooter/Hood Homing Current", current);
 
             if (current >= homingCurrentThreshold) {
@@ -81,11 +92,11 @@ public class ShooterSubsystem extends SubsystemBase {
             } else {
                 hoodMotor.set(homingSpeed);
             }
-        }   
+        }
 
         SmartDashboard.putNumber("Shooter/Shooter Output", leftMotor.getAppliedOutput());
         SmartDashboard.putNumber("Shooter/Shooter Current", leftMotor.getOutputCurrent());
-        SmartDashboard.putNumber("Shooter/Hood Position", hoodMotor.getPosition().getValueAsDouble());
+        SmartDashboard.putNumber("Shooter/Hood Position", hoodPos.getValueAsDouble());
     }
 
     private void configureHoodMotor() {

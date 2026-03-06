@@ -30,22 +30,31 @@ public class ShootCommand extends Command {
 
     private SwerveRequest.RobotCentric drive
         = new SwerveRequest.RobotCentric().withDriveRequestType(DriveRequestType.OpenLoopVoltage);
-    // X-lock request: steers all four modules into an X pattern to resist pushing
     private SwerveRequest.SwerveDriveBrake xLock = new SwerveRequest.SwerveDriveBrake();
 
-    // All distances are in meters - all angles are in radians
-    private Pose2d hubPose;
+    // Launch zone X boundaries (meters)
+    private static final double kLaunchZoneMaxX = 4.5;
+    private static final double kLaunchZoneMinX = 12.0;
+
+    // Pass target spots (blue alliance); Y threshold selects which spot to use
+    private static final double kPassSpotYThreshold = 4.0;
+    private static final Translation2d kBluePassSpotLow  = new Translation2d(1.5, 2.0);
+    private static final Translation2d kBluePassSpotHigh = new Translation2d(1.5, 6.0);
+
+    // All distances in meters, angles in radians
+    // Unified target: set to hub or pass spot in initialize(), execute() is unaware of which
+    private Translation2d target;
     private double targetVoltage;
     private double targetHoodPos;
     private Rotation2d targetHeading;
 
-    private Timer warmUpShooterTimer = new Timer();
-    private Timer waitSetPointTimer = new Timer();
-    private Timer pivotMoveTimer = new Timer();
-    private double timeToWarmUp = 0.5;
-    private double timeToWaitSetPoint = 1;
-    private double timeToFirstPivot = 3.0;
-    private double timeToSecondPivot = 5.0;
+    private Timer warmUpShooterTimer  = new Timer();
+    private Timer waitSetPointTimer   = new Timer();
+    private Timer pivotMoveTimer      = new Timer();
+    private double timeToWarmUp       = 0.75;
+    private double timeToWaitSetPoint = 1.25;
+    private double timeToFirstPivot   = 6.0;
+    private double timeToSecondPivot  = 10.0;
 
     private ProfiledPIDController headingController = new ProfiledPIDController(
         HeadingPIDConstants.kP, HeadingPIDConstants.kI, HeadingPIDConstants.kD,
@@ -66,15 +75,34 @@ public class ShootCommand extends Command {
 
     @Override
     public void initialize() {
-        // Safe default to blue if alliance is unavailable
-        var alliance = DriverStation.getAlliance();
-        hubPose = (alliance.isPresent() && alliance.get() == DriverStation.Alliance.Red)
-            ? Constants.kRedHubPose
-            : Constants.kBlueHubPose;
+        var allianceOpt = DriverStation.getAlliance();
+        boolean isRed = allianceOpt.isPresent() && allianceOpt.get() == DriverStation.Alliance.Red;
+
+        Pose2d robotPose = driveSubsystem.getState().Pose;
+        double robotX    = robotPose.getTranslation().getX();
+        double robotY    = robotPose.getTranslation().getY();
+
+        boolean isInLaunchZone = (robotX < kLaunchZoneMaxX) || (robotX > kLaunchZoneMinX);
+
+        if (isInLaunchZone) {
+            // Aim at the hub for a normal shot
+            target = isRed ? Constants.kRedHubPose.getTranslation() : Constants.kBlueHubPose.getTranslation();
+        } else {
+            // Outside launch zone: pass the ball to a spot in our launch zone instead.
+            // Red spots are the field-length mirror of the blue spots.
+            Translation2d passSpotLow  = isRed
+                ? new Translation2d(Constants.kFieldLength - kBluePassSpotLow.getX(),  kBluePassSpotLow.getY())
+                : kBluePassSpotLow;
+            Translation2d passSpotHigh = isRed
+                ? new Translation2d(Constants.kFieldLength - kBluePassSpotHigh.getX(), kBluePassSpotHigh.getY())
+                : kBluePassSpotHigh;
+
+            target = (robotY < kPassSpotYThreshold) ? passSpotLow : passSpotHigh;
+        }
 
         headingController.enableContinuousInput(-Math.PI, Math.PI);
         headingController.setTolerance(Math.toRadians(1.25));
-        headingController.reset(driveSubsystem.getState().Pose.getRotation().getRadians());
+        headingController.reset(robotPose.getRotation().getRadians());
 
         warmUpShooterTimer.restart();
         waitSetPointTimer.restart();
@@ -84,8 +112,9 @@ public class ShootCommand extends Command {
 
     @Override
     public void execute() {
-        if (pivotMoveTimer.hasElapsed(timeToFirstPivot))
+        if (pivotMoveTimer.hasElapsed(timeToFirstPivot)) {
             intakeSubsystem.pivotIntake(IntakeConstants.kFirstRetractPos);
+        }
 
         if (pivotMoveTimer.hasElapsed(timeToSecondPivot)) {
             intakeSubsystem.pivotIntake(IntakeConstants.kSecondRetractPos);
@@ -94,15 +123,13 @@ public class ShootCommand extends Command {
 
         Pose2d robotPose = driveSubsystem.getState().Pose;
 
-        // Get distance from hub and set shooter velocity & hood position accordingly
-        double distanceToHub = robotPose.getTranslation().getDistance(hubPose.getTranslation());
-        targetVoltage = shooterSubsystem.calculateShotVoltage(distanceToHub);
-        targetHoodPos = shooterSubsystem.calculateHoodPos(distanceToHub);
+        double distanceToTarget = robotPose.getTranslation().getDistance(target);
+        targetVoltage = shooterSubsystem.calculateShotVoltage(distanceToTarget);
+        targetHoodPos = shooterSubsystem.calculateHoodPos(distanceToTarget);
         shooterSubsystem.setVoltage(targetVoltage);
         shooterSubsystem.moveHood(targetHoodPos);
 
-        // Lock heading to the hub
-        Translation2d deltaAngle = hubPose.getTranslation().minus(robotPose.getTranslation());
+        Translation2d deltaAngle = target.minus(robotPose.getTranslation());
         targetHeading = deltaAngle.getAngle();
         double rotationSpeed = MathUtil.clamp(
             headingController.calculate(robotPose.getRotation().getRadians(), targetHeading.getRadians()),
@@ -110,20 +137,17 @@ public class ShootCommand extends Command {
         );
 
         boolean shooterWarmedUp = warmUpShooterTimer.hasElapsed(timeToWarmUp);
-        // waitSetPointTimer fallback: fire the shot if heading takes too long to settle
-        boolean headingReady = headingController.atSetpoint() || waitSetPointTimer.hasElapsed(timeToWaitSetPoint);
-        boolean isShooting = shooterWarmedUp && headingReady;
+        boolean headingReady    = headingController.atSetpoint() || waitSetPointTimer.hasElapsed(timeToWaitSetPoint);
+        boolean isShooting      = shooterWarmedUp && headingReady;
 
         if (isShooting) {
-            // Shooter is firing: X-lock the modules to resist being pushed off target
             driveSubsystem.setControl(xLock);
             transferSubsystem.runTransfer(TransferConstants.kSpindexerSpeed, TransferConstants.kFeederSpeed);
         } else {
-            // Still warming up or aligning
             driveSubsystem.setControl(
                 drive.withVelocityX(0)
-                    .withVelocityY(0)
-                    .withRotationalRate(rotationSpeed)
+                     .withVelocityY(0)
+                     .withRotationalRate(rotationSpeed)
             );
         }
 
@@ -132,13 +156,8 @@ public class ShootCommand extends Command {
         SmartDashboard.putBoolean("ShootCommand/IsShooting", isShooting);
         SmartDashboard.putNumber("ShootCommand/Target voltage", targetVoltage);
         SmartDashboard.putNumber("ShootCommand/Target hood pos", targetHoodPos);
-        SmartDashboard.putNumber("ShootCommand/Distance to hub", distanceToHub);
-        SmartDashboard.putNumber("ShootCommand/Angle to hub", Math.toDegrees(headingController.getPositionError()));
-        SmartDashboard.putNumber("ShootCommand/Angular velocity error", Math.toDegrees(headingController.getVelocityError()));
-        SmartDashboard.putNumber("HeadingPID/Setpoint", targetHeading.getRadians());
-        SmartDashboard.putNumber("HeadingPID/Measurement", robotPose.getRotation().getRadians());
-        SmartDashboard.putNumber("HeadingPID/Error", headingController.getPositionError());
-        SmartDashboard.putNumber("HeadingPID/Output", rotationSpeed);
+        SmartDashboard.putNumber("ShootCommand/Distance to target", distanceToTarget);
+        SmartDashboard.putNumber("ShootCommand/Angle to target", Math.toDegrees(headingController.getPositionError()));
     }
 
     @Override
@@ -151,7 +170,7 @@ public class ShootCommand extends Command {
         pivotMoveTimer.reset();
 
         shooterSubsystem.idleShooter();
-        transferSubsystem.stopTransfer();
         intakeSubsystem.stopIntake();
+        transferSubsystem.stopTransfer();
     }
 }

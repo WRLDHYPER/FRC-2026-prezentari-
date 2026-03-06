@@ -46,14 +46,14 @@ public class TransferSubsystem extends SubsystemBase {
         spindexerMotorConfig
             .idleMode(IdleMode.kCoast)
             .inverted(true)
-            .smartCurrentLimit(40);
+            .smartCurrentLimit(60);
         
         spindexerMotor.configure(spindexerMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
 
         feederMotorConfig
             .idleMode(IdleMode.kCoast)
             .inverted(true)
-            .smartCurrentLimit(40);
+            .smartCurrentLimit(80);
 
         feederMotor.configure(feederMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     }

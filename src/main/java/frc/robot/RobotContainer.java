@@ -7,11 +7,9 @@ import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.auto.NamedCommands;
 import com.pathplanner.lib.commands.FollowPathCommand;
 import com.pathplanner.lib.events.EventTrigger;
-
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.wpilibj.GenericHID.RumbleType;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -20,8 +18,6 @@ import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.WaitCommand;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
-import frc.robot.util.HubShiftUtil;
 import frc.robot.Constants.HeadingLockConstants;
 import frc.robot.Constants.IntakeConstants;
 import frc.robot.Constants.ClimbConstants;
@@ -37,7 +33,7 @@ public class RobotContainer {
     private double MaxSpeed = 0.95 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond);
     private double MaxAngularRate = RotationsPerSecond.of(1).in(RadiansPerSecond);
 
-    private final CommandPS5Controller driver = new CommandPS5Controller(0);
+    public final CommandPS5Controller driver = new CommandPS5Controller(0);
     // private final CommandPS5Controller operator = new CommandPS5Controller(1);
 
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
@@ -154,6 +150,15 @@ public class RobotContainer {
             )
         );
 
+        // Unstuck shooter
+        driver.square().onTrue(
+            Commands.sequence(
+                new InstantCommand(() -> shooterSubsystem.setVoltage(12.0)),
+                new WaitCommand(1.5),
+                new InstantCommand(() -> transferSubsystem.runFeeder(1.0))
+            )
+        );
+
         // Automated shooting command
         driver.L1().whileTrue(shootCommand);
 
@@ -188,25 +193,19 @@ public class RobotContainer {
         // Reset field centric
         driver.options().onTrue(drivetrain.runOnce(() -> drivetrain.seedFieldCentric()));
 
-        // Deploy climb
-        driver.povUp().onTrue(new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kDeployPos)));
+        // Deploy climb and stow intake
+        driver.povUp().onTrue(
+            Commands.sequence(
+            new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos)),
+            new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kDeployPos))
+            )
+        );
 
         // Endgame climb
         driver.povDown().onTrue(new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kClimbEndPos)));
 
-        // Stow climb
+        // Stow climb (for practice matches)
         driver.PS().onTrue(new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kHomePos)));
-
-        // Rumble 5 seconds before the next active hub shift
-        new Trigger(() -> {
-            double secs = HubShiftUtil.getInstance().getSecondsUntilNextActiveShift();
-            return secs > 0 && secs <= HubShiftUtil.RUMBLE_WARNING_SECS;
-        }).whileTrue(Commands.runEnd(
-            () -> driver.getHID().setRumble(RumbleType.kBothRumble, 1.0),
-            () -> driver.getHID().setRumble(RumbleType.kBothRumble, 0.0)
-        ));
-
-        // ---- Operator bindings ----
     }
 
     public Command getAutonomousCommand() {

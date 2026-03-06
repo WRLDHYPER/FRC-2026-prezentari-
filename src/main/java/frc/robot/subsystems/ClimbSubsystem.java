@@ -1,5 +1,7 @@
 package frc.robot.subsystems;
 
+import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.controls.PositionVoltage;
@@ -7,6 +9,8 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
@@ -20,8 +24,15 @@ public class ClimbSubsystem extends SubsystemBase {
     private final PositionVoltage positionVoltageControl
     = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
 
+    private final StatusSignal<Angle> leftMotorPos;
+    private final StatusSignal<Angle> rightMotorPos;
+    private final StatusSignal<Current> leftMotorCurrent;
+
     public ClimbSubsystem() {
         configureClimbMotors();
+        leftMotorPos = leftMotor.getPosition();
+        rightMotorPos = rightMotor.getPosition();
+        leftMotorCurrent = leftMotor.getSupplyCurrent();
     }
 
     public void moveClimb(double position) {
@@ -30,9 +41,10 @@ public class ClimbSubsystem extends SubsystemBase {
 
     @Override
     public void periodic() {
-        SmartDashboard.putNumber("Climb/LeftMotor Pos: ", leftMotor.getPosition().getValueAsDouble());
-        SmartDashboard.putNumber("Climb/RightMotor Pos: ", rightMotor.getPosition().getValueAsDouble());
-        SmartDashboard.putNumber("Climb/LeftMotor Current: ", leftMotor.getSupplyCurrent().getValueAsDouble());
+        BaseStatusSignal.refreshAll(leftMotorPos, rightMotorPos, leftMotorCurrent);
+        SmartDashboard.putNumber("Climb/LeftMotor Pos: ", leftMotorPos.getValueAsDouble());
+        SmartDashboard.putNumber("Climb/RightMotor Pos: ", rightMotorPos.getValueAsDouble());
+        SmartDashboard.putNumber("Climb/LeftMotor Current: ", leftMotorCurrent.getValueAsDouble());
     }
 
     private void configureClimbMotors() {

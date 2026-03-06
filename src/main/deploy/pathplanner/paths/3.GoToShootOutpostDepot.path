@@ -1,0 +1,59 @@
+{
+  "version": "2025.0",
+  "waypoints": [
+    {
+      "anchor": {
+        "x": 0.775,
+        "y": 5.35
+      },
+      "prevControl": null,
+      "nextControl": {
+        "x": 1.4353533204503601,
+        "y": 5.020678568487256
+      },
+      "isLocked": false,
+      "linkedName": "2.IntakeDepot_End"
+    },
+    {
+      "anchor": {
+        "x": 2.5,
+        "y": 4.8
+      },
+      "prevControl": {
+        "x": 1.6388333199639296,
+        "y": 4.956727711497275
+      },
+      "nextControl": null,
+      "isLocked": false,
+      "linkedName": null
+    }
+  ],
+  "rotationTargets": [
+    {
+      "waypointRelativePos": 0.05,
+      "rotationDegrees": 135.0
+    }
+  ],
+  "constraintZones": [],
+  "pointTowardsZones": [],
+  "eventMarkers": [],
+  "globalConstraints": {
+    "maxVelocity": 4.0,
+    "maxAcceleration": 4.0,
+    "maxAngularVelocity": 400.0,
+    "maxAngularAcceleration": 600.0,
+    "nominalVoltage": 12.0,
+    "unlimited": false
+  },
+  "goalEndState": {
+    "velocity": 0,
+    "rotation": 0.0
+  },
+  "reversed": false,
+  "folder": "OutpostAndDepot",
+  "idealStartingState": {
+    "velocity": 0,
+    "rotation": 135.0
+  },
+  "useDefaultConstraints": true
+}

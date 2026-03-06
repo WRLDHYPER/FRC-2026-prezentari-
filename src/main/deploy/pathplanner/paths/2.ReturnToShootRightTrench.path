@@ -4,12 +4,12 @@
     {
       "anchor": {
         "x": 7.6,
-        "y": 2.5
+        "y": 3.25
       },
       "prevControl": null,
       "nextControl": {
         "x": 7.6,
-        "y": 1.688113570857427
+        "y": 2.438113570857427
       },
       "isLocked": false,
       "linkedName": "1.GoAndIntakeRight_End"

@@ -67,8 +67,8 @@ public final class Constants {
         public static final int kFeederMotorID = 3;
 
         // Transfer speeds
-        public static final double kSpindexerSpeed = 0.65;
-        public static final double kFeederSpeed = 1;
+        public static final double kSpindexerSpeed = 0.9;
+        public static final double kFeederSpeed = 1.0;
     }
 
     public final class ShooterConstants {
@@ -93,22 +93,22 @@ public final class Constants {
             = new InterpolatingDoubleTreeMap();    
 
         static {
-            voltageMap.put(1.2, 6.1);
-            voltageMap.put(1.3, 6.1);
-            voltageMap.put(1.5, 6.2);
-            voltageMap.put(1.75, 6.1);
-            voltageMap.put(2.0, 6.2);
-            voltageMap.put(2.25, 6.2);
-            voltageMap.put(2.5, 6.4);
-            voltageMap.put(2.75, 6.4);
-            voltageMap.put(3.0, 6.4);
-            voltageMap.put(3.25, 6.5);
-            voltageMap.put(3.5, 6.5);
-            voltageMap.put(3.75, 6.5);
-            voltageMap.put(4.0, 6.7);
-            voltageMap.put(4.25, 6.7);
-            voltageMap.put(4.5, 6.9);
-            voltageMap.put(5.0, 7.2);
+            voltageMap.put(1.2, 8.1);
+            voltageMap.put(1.3, 8.1);
+            voltageMap.put(1.5, 8.2);
+            voltageMap.put(1.75, 8.1);
+            voltageMap.put(2.0, 8.2);
+            voltageMap.put(2.25, 8.2);
+            voltageMap.put(2.5, 8.4);
+            voltageMap.put(2.75, 8.4);
+            voltageMap.put(3.0, 8.4);
+            voltageMap.put(3.25, 8.5);
+            voltageMap.put(3.5, 8.5);
+            voltageMap.put(3.75, 8.5);
+            voltageMap.put(4.0, 8.7);
+            voltageMap.put(4.25, 8.7);
+            voltageMap.put(4.5, 8.9);
+            voltageMap.put(5.0, 9.2);
 
             hoodMap.put(1.2, 0.70);
             hoodMap.put(1.3, 0.75);

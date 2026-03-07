@@ -37,16 +37,17 @@ public final class Constants {
         public static final int kCANcoderID = 1;
 
         // Intake speeds
-        public static final double kCollectSpeed = 0.7;
+        public static final double kCollectSpeed = 0.85;
         public static final double kEjectSpeed = -0.7;
 
+        // Start time after getting deployed
         public static final double kIntakeStartTime = 0.25;
 
         // Pivot positions
-        public static final double kStowedPos = 0.80;
-        public static final double kSecondRetractPos = 0.50;
-        public static final double kFirstRetractPos = 0.24;
-        public static final double kIntakePos = 0.1;
+        public static final double kStowedPos = 30.0;
+        public static final double kSecondRetractPos = 30.0;
+        public static final double kFirstRetractPos = 13.5;
+        public static final double kIntakePos = 4.5;
 
         // Motor to CANCoder ratio
         public static final double kMotorToCoderRatio = 37.5;
@@ -72,13 +73,7 @@ public final class Constants {
         public static final int kHoodMotorID = 18;
 
         // Idle voltage to keep flywheel spinning between shots
-        public static final double kIdleVoltage = 2.5;
-
-        // Fixed shooter speeds and angle
-        public static final double kCloseShootVoltage = 6.0;
-        public static final double kTowerShootVoltage = 6.2;
-        public static final double kCloseHoodPos = 0.7;
-        public static final double kTowerHoodPos = 0.95;
+        public static final double kIdleVoltage = 3.0;
 
         // Shooter LUT
         public static final InterpolatingDoubleTreeMap voltageMap 
@@ -88,7 +83,7 @@ public final class Constants {
             = new InterpolatingDoubleTreeMap();    
 
         static {
-            voltageMap.put(1.0, 8.10);
+            voltageMap.put(1.0, 8.1);
             voltageMap.put(1.25, 8.15);
             voltageMap.put(1.5, 8.25);
             voltageMap.put(1.75, 8.25);
@@ -96,14 +91,14 @@ public final class Constants {
             voltageMap.put(2.25, 8.25);
             voltageMap.put(2.5, 8.55);
             voltageMap.put(2.75, 8.55);
-            voltageMap.put(3.0, 8.6);
-            voltageMap.put(3.25, 8.6);
+            voltageMap.put(3.0, 8.65);
+            voltageMap.put(3.25, 8.65);
             voltageMap.put(3.5, 8.65);
             voltageMap.put(3.75, 8.65);
             voltageMap.put(4.0, 8.75);
             voltageMap.put(4.25, 8.75);
-            voltageMap.put(4.5, 8.95);
-            voltageMap.put(5.0, 9.15);
+            voltageMap.put(4.5, 9.0);
+            voltageMap.put(5.0, 9.2);
 
             hoodMap.put(1.0, 0.70);
             hoodMap.put(1.25, 0.75);

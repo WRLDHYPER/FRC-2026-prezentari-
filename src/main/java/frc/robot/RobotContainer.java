@@ -42,7 +42,8 @@ public class RobotContainer {
     public final ShooterSubsystem shooterSubsystem = new ShooterSubsystem();
     public final ClimbSubsystem climbSubsystem = new ClimbSubsystem();
     private final ShootCommand shootCommand
-        = new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem, drivetrain);
+        = new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem, drivetrain, 
+        ()-> -driver.getLeftY(), ()-> -driver.getLeftX());
 
     private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
         .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
@@ -92,7 +93,7 @@ public class RobotContainer {
 
         NamedCommands.registerCommand("ShootCommand",
             new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem,
-            drivetrain)
+            drivetrain,() -> 0, () -> 0)
         );
 
         NamedCommands.registerCommand("DeployClimbCommand",

@@ -79,24 +79,24 @@ public class ShooterSubsystem extends SubsystemBase {
     @Override
     public void periodic() {
         // Hood homing routine
-        BaseStatusSignal.refreshAll(hoodPos, hoodStatorCurrent);
 
-        if (isHoodHoming) {
-            double current = hoodStatorCurrent.getValueAsDouble();
-            SmartDashboard.putNumber("Shooter/Hood Homing Current", current);
+        // if (isHoodHoming) {
+        //     double current = hoodStatorCurrent.getValueAsDouble();
+        //     SmartDashboard.putNumber("Shooter/Hood Homing Current", current);
 
-            if (current >= homingCurrentThreshold) {
-                hoodMotor.stopMotor();
-                isHoodHoming = false;
-                hoodMotor.setPosition(0);
-            } else {
-                hoodMotor.set(homingSpeed);
-            }
-        }
+        //     if (current >= homingCurrentThreshold) {
+        //         hoodMotor.stopMotor();
+        //         isHoodHoming = false;
+        //         hoodMotor.setPosition(0);
+        //     } else {
+        //         hoodMotor.set(homingSpeed);
+        //     }
+        // }
 
-        SmartDashboard.putNumber("Shooter/Shooter Output", leftMotor.getAppliedOutput());
-        SmartDashboard.putNumber("Shooter/Shooter Current", leftMotor.getOutputCurrent());
-        SmartDashboard.putNumber("Shooter/Hood Position", hoodPos.getValueAsDouble());
+        // BaseStatusSignal.refreshAll(hoodPos, hoodStatorCurrent);
+        // SmartDashboard.putNumber("Shooter/Shooter Output", leftMotor.getAppliedOutput());
+        // SmartDashboard.putNumber("Shooter/Shooter Current", leftMotor.getOutputCurrent());
+        // SmartDashboard.putNumber("Shooter/Hood Position", hoodPos.getValueAsDouble());
     }
 
     private void configureHoodMotor() {

@@ -37,17 +37,17 @@ public final class Constants {
         public static final int kCANcoderID = 1;
 
         // Intake speeds
-        public static final double kCollectSpeed = 0.85;
+        public static final double kCollectSpeed = 0.9;
         public static final double kEjectSpeed = -0.7;
 
         // Start time after getting deployed
         public static final double kIntakeStartTime = 0.25;
 
         // Pivot positions
-        public static final double kStowedPos = 30.0;
-        public static final double kSecondRetractPos = 30.0;
-        public static final double kFirstRetractPos = 13.5;
-        public static final double kIntakePos = 4.5;
+        public static final double kStowedPos = 33.5;
+        public static final double kSecondRetractPos = 33.5;
+        public static final double kFirstRetractPos = 16.5;
+        public static final double kIntakePos = 9.5;
 
         // Motor to CANCoder ratio
         public static final double kMotorToCoderRatio = 37.5;
@@ -64,6 +64,7 @@ public final class Constants {
 
         // Transfer speeds
         public static final double kSpindexerSpeed = 0.8;
+        public static final double kFinalSpindexerSpeed = 0.5;
         public static final double kFeederSpeed = 1.0;
     }
 

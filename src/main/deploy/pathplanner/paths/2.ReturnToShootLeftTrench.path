@@ -8,24 +8,24 @@
       },
       "prevControl": null,
       "nextControl": {
-        "x": 7.592047749147984,
-        "y": 5.52296884491579
+        "x": 7.930122464771763,
+        "y": 5.639359834160507
       },
       "isLocked": false,
       "linkedName": "1.GoAndIntakeLeft_End"
     },
     {
       "anchor": {
-        "x": 5.75,
+        "x": 6.15,
         "y": 7.4
       },
       "prevControl": {
-        "x": 7.312670466321357,
-        "y": 7.064967796164547
+        "x": 7.593557711162841,
+        "y": 7.018156048062441
       },
       "nextControl": {
-        "x": 4.493087824573715,
-        "y": 7.669478476259934
+        "x": 4.882133622033716,
+        "y": 7.7353708026687915
       },
       "isLocked": false,
       "linkedName": null
@@ -36,8 +36,8 @@
         "y": 7.25
       },
       "prevControl": {
-        "x": 2.6818201540654143,
-        "y": 7.167288487007589
+        "x": 2.7700706311957703,
+        "y": 7.151854774128903
       },
       "nextControl": null,
       "isLocked": false,
@@ -47,10 +47,6 @@
   "rotationTargets": [
     {
       "waypointRelativePos": 1.15,
-      "rotationDegrees": 0.0
-    },
-    {
-      "waypointRelativePos": 1.6,
       "rotationDegrees": 0.0
     }
   ],
@@ -67,7 +63,7 @@
   },
   "goalEndState": {
     "velocity": 0,
-    "rotation": -55.0
+    "rotation": 0.0
   },
   "reversed": false,
   "folder": "Left Trench",

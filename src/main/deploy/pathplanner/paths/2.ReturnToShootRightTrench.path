@@ -8,24 +8,24 @@
       },
       "prevControl": null,
       "nextControl": {
-        "x": 7.76195160926578,
-        "y": 2.608914237107218
+        "x": 8.006632316933745,
+        "y": 2.5343620229739523
       },
       "isLocked": false,
       "linkedName": "1.GoAndIntakeRight_End"
     },
     {
       "anchor": {
-        "x": 5.75,
-        "y": 0.675
+        "x": 6.15,
+        "y": 0.65
       },
       "prevControl": {
-        "x": 7.174071455274891,
-        "y": 0.9803975079414713
+        "x": 7.701391183061848,
+        "y": 1.011135683974123
       },
       "nextControl": {
-        "x": 4.410618368357296,
-        "y": 0.3877645449453204
+        "x": 4.963259349827732,
+        "y": 0.3737483356363951
       },
       "isLocked": false,
       "linkedName": null
@@ -36,8 +36,8 @@
         "y": 0.8
       },
       "prevControl": {
-        "x": 2.750159491622238,
-        "y": 0.8089286266324367
+        "x": 2.727823334776843,
+        "y": 0.8656210890191004
       },
       "nextControl": null,
       "isLocked": false,
@@ -47,10 +47,6 @@
   "rotationTargets": [
     {
       "waypointRelativePos": 1.15,
-      "rotationDegrees": 0.0
-    },
-    {
-      "waypointRelativePos": 1.6,
       "rotationDegrees": 0.0
     }
   ],
@@ -67,7 +63,7 @@
   },
   "goalEndState": {
     "velocity": 0,
-    "rotation": 55.0
+    "rotation": 0.0
   },
   "reversed": false,
   "folder": "Right Trench",

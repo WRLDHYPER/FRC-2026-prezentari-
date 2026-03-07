@@ -9,7 +9,9 @@ import com.pathplanner.lib.commands.FollowPathCommand;
 import com.pathplanner.lib.events.EventTrigger;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
+import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -41,17 +43,28 @@ public class RobotContainer {
     public final TransferSubsystem transferSubsystem = new TransferSubsystem();
     public final ShooterSubsystem shooterSubsystem = new ShooterSubsystem();
     public final ClimbSubsystem climbSubsystem = new ClimbSubsystem();
-    private final ShootCommand shootCommand
-        = new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem, drivetrain, 
-        ()-> -driver.getLeftY(), ()-> -driver.getLeftX());
+
+    // FIX: hubPose is resolved once when the robot is enabled, not inside ShootCommand.initialize().
+    // DriverStation.getAlliance() can block for several seconds if the DS connection isn't ready,
+    // which was causing the 7-8s loop overrun. We resolve it here via a RobotModeTriggers listener
+    // and cache it so ShootCommand just reads the already-resolved value instantly.
+    private Pose2d cachedHubPose = Constants.kBlueHubPose; // safe default until DS connects
+
+    private final ShootCommand shootCommand = new ShootCommand(
+        shooterSubsystem, transferSubsystem, intakeSubsystem, drivetrain,
+        () -> -driver.getLeftY(), () -> -driver.getLeftX(),
+        () -> cachedHubPose   // <-- Supplier: ShootCommand reads this, never calls getAlliance() itself
+    );
 
     private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
-        .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
-        .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
+        .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1)
+        .withDriveRequestType(DriveRequestType.OpenLoopVoltage);
+
     // Heading lock: separate request with no rotational deadband so the PID can make small corrections
     private final SwerveRequest.FieldCentric headingLockDrive = new SwerveRequest.FieldCentric()
         .withDeadband(MaxSpeed * 0.1)
         .withDriveRequestType(DriveRequestType.OpenLoopVoltage);
+
     private final PIDController headingLockPID = new PIDController(
         HeadingLockConstants.kP, HeadingLockConstants.kI, HeadingLockConstants.kD);
     { headingLockPID.enableContinuousInput(-Math.PI, Math.PI); }
@@ -63,8 +76,20 @@ public class RobotContainer {
     private final SendableChooser<Command> autoChooser;
 
     public RobotContainer() {
+        // FIX: Resolve alliance and cache hubPose as soon as the robot is enabled.
+        // This runs in a trigger callback (not in the robot loop), so getAlliance()
+        // blocking here cannot cause a loop overrun in ShootCommand.
+        RobotModeTriggers.teleop().or(RobotModeTriggers.autonomous()).onTrue(
+            new InstantCommand(() -> {
+                var alliance = DriverStation.getAlliance();
+                cachedHubPose = (alliance.isPresent() && alliance.get() == DriverStation.Alliance.Red)
+                    ? Constants.kRedHubPose
+                    : Constants.kBlueHubPose;
+            }).ignoringDisable(true)
+        );
+
         // ---- For PathPlanner autonomous routines ----
-        NamedCommands.registerCommand("StartAndExtendIntakeCommand", 
+        NamedCommands.registerCommand("StartAndExtendIntakeCommand",
             Commands.sequence(
                 new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kIntakePos)),
                 new WaitCommand(IntakeConstants.kIntakeStartTime),
@@ -88,12 +113,13 @@ public class RobotContainer {
         );
 
         NamedCommands.registerCommand("StopIntakeCommand",
-            new InstantCommand(() -> intakeSubsystem.stopIntake()) 
+            new InstantCommand(() -> intakeSubsystem.stopIntake())
         );
 
         NamedCommands.registerCommand("ShootCommand",
             new ShootCommand(shooterSubsystem, transferSubsystem, intakeSubsystem,
-            drivetrain,() -> 0, () -> 0)
+                drivetrain, () -> 0, () -> 0,
+                () -> cachedHubPose)
         );
 
         NamedCommands.registerCommand("DeployClimbCommand",
@@ -117,7 +143,7 @@ public class RobotContainer {
         drivetrain.setDefaultCommand(
             drivetrain.applyRequest(() ->
                 drive.withVelocityX(-driver.getLeftY() * MaxSpeed)
-                    .withVelocityY(-driver.getLeftX() * MaxSpeed) 
+                    .withVelocityY(-driver.getLeftX() * MaxSpeed)
                     .withRotationalRate(-driver.getRightX() * MaxAngularRate)
             )
         );
@@ -142,7 +168,7 @@ public class RobotContainer {
 
         // Stop intake
         driver.circle().onTrue(new InstantCommand(() -> intakeSubsystem.stopIntake()));
-        
+
         // Stop and stow intake
         driver.triangle().onTrue(
             Commands.sequence(
@@ -197,8 +223,8 @@ public class RobotContainer {
         // Deploy climb and stow intake
         driver.povUp().onTrue(
             Commands.sequence(
-            new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos)),
-            new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kDeployPos))
+                new InstantCommand(() -> intakeSubsystem.pivotIntake(IntakeConstants.kStowedPos)),
+                new InstantCommand(() -> climbSubsystem.moveClimb(ClimbConstants.kDeployPos))
             )
         );
 

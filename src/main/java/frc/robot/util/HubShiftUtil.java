@@ -30,10 +30,15 @@ public class HubShiftUtil {
 
     private static HubShiftUtil instance;
 
-    // Whether Red is the alliance that goes inactive first in Shift 1.
-    // Parsed from game data; defaults to false (treat hub as active) until received.
     private boolean redInactiveFirst = false;
     private boolean gameDataReceived = false;
+
+    // FIX: SmartDashboard writes are rate-limited to ~10 Hz.
+    // update() is called from robotPeriodic() at 50 Hz. Publishing 6 values to
+    // SmartDashboard every loop adds ~1-2ms per loop from NT serialization.
+    // We only need dashboard updates at human-readable frequency (~10 Hz).
+    private int m_tickCount = 0;
+    private static final int DASHBOARD_UPDATE_INTERVAL = 5; // every 5 ticks = 10 Hz
 
     private HubShiftUtil() {}
 
@@ -50,7 +55,6 @@ public class HubShiftUtil {
      * Call from Robot.robotPeriodic(). Reads game data and publishes to SmartDashboard.
      */
     public void update() {
-        // Game data arrives at the start of teleop; poll every loop until received.
         if (!gameDataReceived) {
             String raw = DriverStation.getGameSpecificMessage();
             if (raw.length() > 0) {
@@ -62,9 +66,13 @@ public class HubShiftUtil {
                     redInactiveFirst = false;
                     gameDataReceived = true;
                 }
-                // Any other character is corrupt data; keep polling.
             }
         }
+
+        // FIX: Only push to SmartDashboard every DASHBOARD_UPDATE_INTERVAL ticks
+        m_tickCount++;
+        if (m_tickCount < DASHBOARD_UPDATE_INTERVAL) return;
+        m_tickCount = 0;
 
         if (DriverStation.isAutonomousEnabled()) {
             publishAuto();
@@ -91,15 +99,6 @@ public class HubShiftUtil {
     /**
      * Returns seconds until our hub next becomes active, or -1 if already
      * active or no upcoming active window exists.
-     *
-     * matchTime counts DOWN. Each entry in boundaries[] is the matchTime value
-     * at which we transition INTO the next shift. We want the first boundary
-     * that (a) we haven't crossed yet (boundary < t) and (b) whose shift is
-     * active for us. Probing at (boundary - 0.001) lands just inside that shift.
-     */
-    /**
-     * Returns seconds until our hub next becomes active, or -1 if already
-     * active or no upcoming active window. Used for the rumble warning trigger.
      */
     public double getSecondsUntilNextActiveShift() {
         Alliance alliance = DriverStation.getAlliance().orElse(null);
@@ -120,22 +119,18 @@ public class HubShiftUtil {
 
     /**
      * Returns seconds until the current shift ends, regardless of alliance.
-     * Shows how long the current hub state (active or inactive) will last.
-     * Returns -1 if not in teleop.
      */
     public double getShiftTimeRemaining() {
         if (!DriverStation.isTeleopEnabled()) return -1;
 
         double t = DriverStation.getMatchTime();
 
-        // Find the next boundary below t (the one we're counting down toward).
         double[] boundaries = {130, 105, 80, 55, 30};
         for (double boundary : boundaries) {
             if (t > boundary) {
                 return t - boundary;
             }
         }
-        // In endgame (t <= 30), show remaining match time
         return Math.max(t, 0);
     }
 
@@ -145,47 +140,39 @@ public class HubShiftUtil {
     }
 
     /**
-     * True if our alliance is "active first" — hub is active in Shifts 1 and 3
-     * (i.e., we scored fewer points in auto / FMS picked us to go first).
+     * True if our alliance is "active first".
      */
     public boolean isActiveFirst() {
         Alliance alliance = DriverStation.getAlliance().orElse(Alliance.Blue);
-        // redInactiveFirst means Red is INACTIVE first → Red is NOT active first.
-        // So activeFirst = !inactiveFirst for each alliance.
         return alliance == Alliance.Red ? !redInactiveFirst : redInactiveFirst;
     }
 
     // -------------------------------------------------------------------------
-    // Core shift logic — mirrors the official WPILib example exactly
+    // Core shift logic
     // -------------------------------------------------------------------------
 
-    /**
-     * Computes whether our hub is active at the given match time (counting down).
-     * Matches the official WPILib 2026 game data example.
-     */
     private boolean computeHubActive(Alliance alliance, double matchTime) {
-        if (!gameDataReceived) return true; // safe default: assume active
+        if (!gameDataReceived) return true;
 
-        // shift1Active = true means THIS alliance is active during Shift 1 (and 3).
         boolean shift1Active;
         if (alliance == Alliance.Red) {
-            shift1Active = !redInactiveFirst; // Red is active in Shift 1 only if Red is NOT inactive-first
+            shift1Active = !redInactiveFirst;
         } else {
-            shift1Active = redInactiveFirst;  // Blue is active in Shift 1 only if Red IS inactive-first
+            shift1Active = redInactiveFirst;
         }
 
         if (matchTime > 130) {
-            return true;            // Transition shift — both active
+            return true;
         } else if (matchTime > 105) {
-            return shift1Active;    // Shift 1
+            return shift1Active;
         } else if (matchTime > 80) {
-            return !shift1Active;   // Shift 2
+            return !shift1Active;
         } else if (matchTime > 55) {
-            return shift1Active;    // Shift 3
+            return shift1Active;
         } else if (matchTime > 30) {
-            return !shift1Active;   // Shift 4
+            return !shift1Active;
         } else {
-            return true;            // End game — both active
+            return true;
         }
     }
 
@@ -199,7 +186,7 @@ public class HubShiftUtil {
     }
 
     // -------------------------------------------------------------------------
-    // Dashboard publishing
+    // Dashboard publishing — only called at reduced rate from update()
     // -------------------------------------------------------------------------
 
     private void publishTeleop() {
@@ -213,7 +200,7 @@ public class HubShiftUtil {
         SmartDashboard.putBoolean("Shift/ActiveFirst",       isActiveFirst());
         SmartDashboard.putBoolean("Shift/GameDataReceived",  gameDataReceived);
         SmartDashboard.putNumber("Shift/MatchTimeRemaining", Math.max(t, 0));
-        SmartDashboard.putNumber("Shift/ShiftTimeRemaining",  secsUntilNext);
+        SmartDashboard.putNumber("Shift/ShiftTimeRemaining", secsUntilNext);
     }
 
     private void publishAuto() {
@@ -223,7 +210,7 @@ public class HubShiftUtil {
         SmartDashboard.putBoolean("Shift/ActiveFirst",       isActiveFirst());
         SmartDashboard.putBoolean("Shift/GameDataReceived",  gameDataReceived);
         SmartDashboard.putNumber("Shift/MatchTimeRemaining", t);
-        SmartDashboard.putNumber("Shift/ShiftTimeRemaining",  -1);
+        SmartDashboard.putNumber("Shift/ShiftTimeRemaining", -1);
     }
 
     private void publishDisabled() {
@@ -232,6 +219,6 @@ public class HubShiftUtil {
         SmartDashboard.putBoolean("Shift/ActiveFirst",       isActiveFirst());
         SmartDashboard.putBoolean("Shift/GameDataReceived",  gameDataReceived);
         SmartDashboard.putNumber("Shift/MatchTimeRemaining", 0);
-        SmartDashboard.putNumber("Shift/ShiftTimeRemaining",  -1);
+        SmartDashboard.putNumber("Shift/ShiftTimeRemaining", -1);
     }
 }

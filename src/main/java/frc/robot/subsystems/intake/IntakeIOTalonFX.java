@@ -1,0 +1,164 @@
+package frc.robot.subsystems.intake;
+
+import static frc.robot.util.PhoenixUtil.*;
+
+import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.StatusSignal;
+import com.ctre.phoenix6.configs.CANcoderConfiguration;
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.controls.MotionMagicVoltage;
+import com.ctre.phoenix6.controls.VoltageOut;
+import com.ctre.phoenix6.hardware.CANcoder;
+import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
+import com.ctre.phoenix6.signals.NeutralModeValue;
+import com.ctre.phoenix6.signals.SensorDirectionValue;
+import edu.wpi.first.math.filter.Debouncer;
+import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.units.measure.AngularVelocity;
+import edu.wpi.first.units.measure.Current;
+import edu.wpi.first.units.measure.Voltage;
+import frc.robot.Constants;
+import frc.robot.Constants.IntakeConstants;
+
+/**
+ * Intake IO implementation for a TalonFX pivot motor with FusedCANcoder feedback and a TalonFX
+ * roller motor, all on the CANivore bus.
+ */
+public class IntakeIOTalonFX implements IntakeIO {
+  private final TalonFX pivotMotor;
+  private final TalonFX rollerMotor;
+  private final CANcoder pivotEncoder;
+
+  // Pivot control requests
+  private final MotionMagicVoltage motionMagicRequest = new MotionMagicVoltage(0.0).withSlot(0);
+  private final VoltageOut pivotVoltageRequest = new VoltageOut(0.0);
+
+  // Roller control
+  private final VoltageOut rollerVoltageRequest = new VoltageOut(0.0);
+
+  // Pivot status signals
+  private final StatusSignal<Angle> pivotPosition;
+  private final StatusSignal<AngularVelocity> pivotVelocity;
+  private final StatusSignal<Voltage> pivotAppliedVolts;
+  private final StatusSignal<Current> pivotCurrent;
+  private final StatusSignal<Angle> encoderAbsPosition;
+
+  // Roller status signals
+  private final StatusSignal<AngularVelocity> rollerVelocity;
+  private final StatusSignal<Voltage> rollerAppliedVolts;
+  private final StatusSignal<Current> rollerCurrent;
+
+  // Connection debouncers
+  private final Debouncer pivotConnectedDebounce =
+      new Debouncer(0.5, Debouncer.DebounceType.kFalling);
+  private final Debouncer encoderConnectedDebounce =
+      new Debouncer(0.5, Debouncer.DebounceType.kFalling);
+  private final Debouncer rollerConnectedDebounce =
+      new Debouncer(0.5, Debouncer.DebounceType.kFalling);
+
+  public IntakeIOTalonFX() {
+    pivotMotor = new TalonFX(IntakeConstants.PIVOT_MOTOR_ID, Constants.CANIVORE_BUS);
+    rollerMotor = new TalonFX(IntakeConstants.ROLLER_MOTOR_ID, Constants.RIO_BUS);
+    pivotEncoder = new CANcoder(IntakeConstants.PIVOT_CANCODER_ID, Constants.CANIVORE_BUS);
+
+    // Configure CANcoder
+    CANcoderConfiguration encoderConfig = new CANcoderConfiguration();
+    encoderConfig.MagnetSensor.MagnetOffset = IntakeConstants.CANCODER_OFFSET_ROTATIONS;
+    encoderConfig.MagnetSensor.SensorDirection = SensorDirectionValue.CounterClockwise_Positive;
+    tryUntilOk(5, () -> pivotEncoder.getConfigurator().apply(encoderConfig, 0.25));
+
+    // Configure pivot motor with FusedCANcoder feedback
+    TalonFXConfiguration pivotConfig = new TalonFXConfiguration();
+    pivotConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
+    pivotConfig.Feedback.FeedbackRemoteSensorID = IntakeConstants.PIVOT_CANCODER_ID;
+    pivotConfig.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder;
+    // Motor → CANcoder: 37.5:1; CANcoder → pivot axle: 2:1
+    // After both ratios: TalonFX reports position in pivot-axle rotations
+    pivotConfig.Feedback.RotorToSensorRatio = IntakeConstants.ROTOR_TO_SENSOR_RATIO;
+    pivotConfig.Feedback.SensorToMechanismRatio = IntakeConstants.SENSOR_TO_MECHANISM_RATIO;
+    pivotConfig.Slot0.kP = IntakeConstants.PIVOT_KP;
+    pivotConfig.Slot0.kI = IntakeConstants.PIVOT_KI;
+    pivotConfig.Slot0.kD = IntakeConstants.PIVOT_KD;
+    pivotConfig.Slot0.kS = IntakeConstants.PIVOT_KS;
+    pivotConfig.Slot0.kV = IntakeConstants.PIVOT_KV;
+    pivotConfig.Slot0.kA = IntakeConstants.PIVOT_KA;
+    pivotConfig.MotionMagic.MotionMagicCruiseVelocity =
+        IntakeConstants.MOTION_MAGIC_CRUISE_VELOCITY;
+    pivotConfig.MotionMagic.MotionMagicAcceleration = IntakeConstants.MOTION_MAGIC_ACCELERATION;
+    pivotConfig.CurrentLimits.StatorCurrentLimit = IntakeConstants.PIVOT_STATOR_CURRENT_LIMIT_AMPS;
+    pivotConfig.CurrentLimits.StatorCurrentLimitEnable = true;
+    tryUntilOk(5, () -> pivotMotor.getConfigurator().apply(pivotConfig, 0.25));
+
+    // Configure roller motor
+    TalonFXConfiguration rollerConfig = new TalonFXConfiguration();
+    rollerConfig.MotorOutput.NeutralMode = NeutralModeValue.Coast;
+    // 1:2 reduction: 0.5 motor rotations per 1 output rotation
+    rollerConfig.Feedback.SensorToMechanismRatio = IntakeConstants.ROLLER_GEAR_RATIO;
+    rollerConfig.CurrentLimits.StatorCurrentLimit =
+        IntakeConstants.ROLLER_STATOR_CURRENT_LIMIT_AMPS;
+    rollerConfig.CurrentLimits.StatorCurrentLimitEnable = true;
+    tryUntilOk(5, () -> rollerMotor.getConfigurator().apply(rollerConfig, 0.25));
+
+    // Assign and configure status signals
+    pivotPosition = pivotMotor.getPosition();
+    pivotVelocity = pivotMotor.getVelocity();
+    pivotAppliedVolts = pivotMotor.getMotorVoltage();
+    pivotCurrent = pivotMotor.getStatorCurrent();
+    encoderAbsPosition = pivotEncoder.getAbsolutePosition();
+
+    rollerVelocity = rollerMotor.getVelocity();
+    rollerAppliedVolts = rollerMotor.getMotorVoltage();
+    rollerCurrent = rollerMotor.getStatorCurrent();
+
+    BaseStatusSignal.setUpdateFrequencyForAll(
+        50.0,
+        pivotPosition,
+        pivotVelocity,
+        pivotAppliedVolts,
+        pivotCurrent,
+        encoderAbsPosition,
+        rollerVelocity,
+        rollerAppliedVolts,
+        rollerCurrent);
+    pivotMotor.optimizeBusUtilization();
+    rollerMotor.optimizeBusUtilization();
+  }
+
+  @Override
+  public void updateInputs(IntakeIOInputs inputs) {
+    var pivotStatus =
+        BaseStatusSignal.refreshAll(pivotPosition, pivotVelocity, pivotAppliedVolts, pivotCurrent);
+    var encoderStatus = BaseStatusSignal.refreshAll(encoderAbsPosition);
+    var rollerStatus =
+        BaseStatusSignal.refreshAll(rollerVelocity, rollerAppliedVolts, rollerCurrent);
+
+    inputs.pivotConnected = pivotConnectedDebounce.calculate(pivotStatus.isOK());
+    inputs.pivotEncoderConnected = encoderConnectedDebounce.calculate(encoderStatus.isOK());
+    // TalonFX position already in mechanism (pivot axle) rotations due to gear ratio config
+    inputs.pivotPositionRotations = pivotPosition.getValueAsDouble();
+    inputs.pivotVelocityRotPerSec = pivotVelocity.getValueAsDouble();
+    inputs.pivotAppliedVolts = pivotAppliedVolts.getValueAsDouble();
+    inputs.pivotCurrentAmps = pivotCurrent.getValueAsDouble();
+
+    inputs.rollerConnected = rollerConnectedDebounce.calculate(rollerStatus.isOK());
+    inputs.rollerVelocityRotPerSec = rollerVelocity.getValueAsDouble();
+    inputs.rollerAppliedVolts = rollerAppliedVolts.getValueAsDouble();
+    inputs.rollerCurrentAmps = rollerCurrent.getValueAsDouble();
+  }
+
+  @Override
+  public void setPivotPosition(double positionRotations) {
+    pivotMotor.setControl(motionMagicRequest.withPosition(positionRotations));
+  }
+
+  @Override
+  public void setPivotVoltage(double volts) {
+    pivotMotor.setControl(pivotVoltageRequest.withOutput(volts));
+  }
+
+  @Override
+  public void setRollerVoltage(double volts) {
+    rollerMotor.setControl(rollerVoltageRequest.withOutput(volts));
+  }
+}

@@ -1,0 +1,30 @@
+package frc.robot.subsystems.vision;
+
+import org.littletonrobotics.junction.AutoLog;
+
+/** IO abstraction for a single vision camera (Limelight). One instance per camera. */
+public interface VisionIO {
+  @AutoLog
+  public static class VisionIOInputs {
+    public boolean connected = false;
+    public boolean hasTarget = false;
+    public int tagCount = 0;
+    // Robot pose on field in WPILib blue-origin frame
+    public double poseX = 0.0; // meters
+    public double poseY = 0.0; // meters
+    public double poseYawDegrees = 0.0; // degrees
+    public double latencySeconds = 0.0;
+    // FPGA timestamp at which the frame was captured (getFPGATimestamp - latency)
+    public double captureTimestamp = 0.0;
+    public double tagAmbiguity = 0.0;
+  }
+
+  /** Updates the set of loggable inputs. */
+  public default void updateInputs(VisionIOInputs inputs) {}
+
+  /**
+   * Send the robot's current heading to the camera for MegaTag2 pose estimation. Must be called
+   * every cycle before reading pose data.
+   */
+  public default void setRobotOrientation(double yawDegrees, double yawRateDegPerSec) {}
+}

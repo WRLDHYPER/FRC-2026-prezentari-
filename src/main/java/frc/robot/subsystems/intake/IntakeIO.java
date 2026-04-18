@@ -8,7 +8,7 @@ public interface IntakeIO {
     // Pivot motor (TalonFX with FusedCANcoder feedback)
     public boolean pivotConnected = false;
     public boolean pivotEncoderConnected = false;
-    // Position in mechanism (pivot axle) rotations — already accounts for full 75:1 reduction
+    // Position in mechanism (pivot axle) rotations, already accounts for full 75:1 reduction
     public double pivotPositionRotations = 0.0;
     public double pivotVelocityRotPerSec = 0.0;
     public double pivotAppliedVolts = 0.0;

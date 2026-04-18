@@ -11,92 +11,69 @@ import edu.wpi.first.math.filter.Debouncer;
 import frc.robot.Constants.ShooterConstants;
 
 /**
- * Shooter IO implementation for four NEO Vortex SparkFlex controllers. Motors are split into a top
- * pair and a bottom pair; within each pair the right motor follows the left.
+ * Shooter IO implementation for four NEO Vortex SparkFlex controllers on a single drum shaft.
+ * leftLeader is the sole control point; the other three motors follow it. The right-side pair is
+ * physically inverted, so their followers use inversion=true.
  */
 public class ShooterIOSparkFlex implements ShooterIO {
-  private final SparkFlex topLeft;
-  private final SparkFlex topRight;
-  private final SparkFlex bottomLeft;
-  private final SparkFlex bottomRight;
+  private final SparkFlex leftLeader;
+  private final SparkFlex leftFollower;
+  private final SparkFlex rightLeader;
+  private final SparkFlex rightFollower;
 
-  private final RelativeEncoder topEncoder;
-  private final RelativeEncoder bottomEncoder;
+  private final RelativeEncoder encoder;
 
-  private final Debouncer topConnectedDebounce =
-      new Debouncer(0.5, Debouncer.DebounceType.kFalling);
-  private final Debouncer bottomConnectedDebounce =
-      new Debouncer(0.5, Debouncer.DebounceType.kFalling);
+  private final Debouncer connectedDebounce = new Debouncer(0.5, Debouncer.DebounceType.kFalling);
 
   public ShooterIOSparkFlex() {
-    topLeft = new SparkFlex(ShooterConstants.TOP_LEFT_MOTOR_ID, MotorType.kBrushless);
-    topRight = new SparkFlex(ShooterConstants.TOP_RIGHT_MOTOR_ID, MotorType.kBrushless);
-    bottomLeft = new SparkFlex(ShooterConstants.BOTTOM_LEFT_MOTOR_ID, MotorType.kBrushless);
-    bottomRight = new SparkFlex(ShooterConstants.BOTTOM_RIGHT_MOTOR_ID, MotorType.kBrushless);
+    leftLeader = new SparkFlex(ShooterConstants.LEFT_LEADER_MOTOR_ID, MotorType.kBrushless);
+    leftFollower = new SparkFlex(ShooterConstants.LEFT_FOLLOWER_MOTOR_ID, MotorType.kBrushless);
+    rightLeader = new SparkFlex(ShooterConstants.RIGHT_LEADER_MOTOR_ID, MotorType.kBrushless);
+    rightFollower = new SparkFlex(ShooterConstants.RIGHT_FOLLOWER_MOTOR_ID, MotorType.kBrushless);
 
-    // Configure top leader
-    SparkFlexConfig topLeaderConfig = new SparkFlexConfig();
-    topLeaderConfig.idleMode(IdleMode.kCoast);
-    topLeaderConfig.smartCurrentLimit((int) ShooterConstants.CURRENT_LIMIT_AMPS);
-    topLeft.configure(
-        topLeaderConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
+    SparkFlexConfig leaderConfig = new SparkFlexConfig();
+    leaderConfig.idleMode(IdleMode.kCoast);
+    leaderConfig.smartCurrentLimit((int) ShooterConstants.CURRENT_LIMIT_AMPS);
+    leftLeader.configure(
+        leaderConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
 
-    // Configure top follower (mirrors leader, same direction)
-    SparkFlexConfig topFollowerConfig = new SparkFlexConfig();
-    topFollowerConfig.idleMode(IdleMode.kCoast);
-    topFollowerConfig.smartCurrentLimit((int) ShooterConstants.CURRENT_LIMIT_AMPS);
-    topFollowerConfig.follow(topLeft, false);
-    topRight.configure(
-        topFollowerConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
+    // Left follower: same side as leader, no inversion
+    SparkFlexConfig leftFollowerConfig = new SparkFlexConfig();
+    leftFollowerConfig.idleMode(IdleMode.kCoast);
+    leftFollowerConfig.smartCurrentLimit((int) ShooterConstants.CURRENT_LIMIT_AMPS);
+    leftFollowerConfig.follow(leftLeader, false);
+    leftFollower.configure(
+        leftFollowerConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
 
-    // Configure bottom leader
-    SparkFlexConfig bottomLeaderConfig = new SparkFlexConfig();
-    bottomLeaderConfig.idleMode(IdleMode.kCoast);
-    bottomLeaderConfig.smartCurrentLimit((int) ShooterConstants.CURRENT_LIMIT_AMPS);
-    bottomLeft.configure(
-        bottomLeaderConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
+    // Right-side motors face the opposite direction, so follow with inversion
+    SparkFlexConfig rightLeaderConfig = new SparkFlexConfig();
+    rightLeaderConfig.idleMode(IdleMode.kCoast);
+    rightLeaderConfig.smartCurrentLimit((int) ShooterConstants.CURRENT_LIMIT_AMPS);
+    rightLeaderConfig.follow(leftLeader, true);
+    rightLeader.configure(
+        rightLeaderConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
 
-    // Configure bottom follower (mirrors leader, same direction)
-    SparkFlexConfig bottomFollowerConfig = new SparkFlexConfig();
-    bottomFollowerConfig.idleMode(IdleMode.kCoast);
-    bottomFollowerConfig.smartCurrentLimit((int) ShooterConstants.CURRENT_LIMIT_AMPS);
-    bottomFollowerConfig.follow(bottomLeft, false);
-    bottomRight.configure(
-        bottomFollowerConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
+    SparkFlexConfig rightFollowerConfig = new SparkFlexConfig();
+    rightFollowerConfig.idleMode(IdleMode.kCoast);
+    rightFollowerConfig.smartCurrentLimit((int) ShooterConstants.CURRENT_LIMIT_AMPS);
+    rightFollowerConfig.follow(leftLeader, true);
+    rightFollower.configure(
+        rightFollowerConfig, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
 
-    topEncoder = topLeft.getEncoder();
-    bottomEncoder = bottomLeft.getEncoder();
+    encoder = leftLeader.getEncoder();
   }
 
   @Override
   public void updateInputs(ShooterIOInputs inputs) {
-    inputs.topConnected =
-        topConnectedDebounce.calculate(topLeft.getLastError() == com.revrobotics.REVLibError.kOk);
-    inputs.topVelocityRotPerSec = topEncoder.getVelocity() / 60.0; // RPM → rot/s
-    inputs.topAppliedVolts = topLeft.getAppliedOutput() * topLeft.getBusVoltage();
-    inputs.topCurrentAmps = topLeft.getOutputCurrent();
-
-    inputs.bottomConnected =
-        bottomConnectedDebounce.calculate(
-            bottomLeft.getLastError() == com.revrobotics.REVLibError.kOk);
-    inputs.bottomVelocityRotPerSec = bottomEncoder.getVelocity() / 60.0; // RPM → rot/s
-    inputs.bottomAppliedVolts = bottomLeft.getAppliedOutput() * bottomLeft.getBusVoltage();
-    inputs.bottomCurrentAmps = bottomLeft.getOutputCurrent();
+    inputs.connected =
+        connectedDebounce.calculate(leftLeader.getLastError() == com.revrobotics.REVLibError.kOk);
+    inputs.velocityRotPerSec = encoder.getVelocity() / 60.0; // convert RPM to rot/s
+    inputs.appliedVolts = leftLeader.getAppliedOutput() * leftLeader.getBusVoltage();
+    inputs.currentAmps = leftLeader.getOutputCurrent();
   }
 
   @Override
-  public void setTopVoltage(double volts) {
-    topLeft.setVoltage(volts);
-  }
-
-  @Override
-  public void setBottomVoltage(double volts) {
-    bottomLeft.setVoltage(volts);
-  }
-
-  /** Stop both flywheel pairs. */
-  public void stopAll() {
-    topLeft.setVoltage(0.0);
-    bottomLeft.setVoltage(0.0);
+  public void setVoltage(double volts) {
+    leftLeader.setVoltage(volts);
   }
 }

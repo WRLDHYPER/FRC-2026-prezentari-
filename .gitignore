@@ -186,3 +186,7 @@ compile_commands.json
 # Version file
 src/main/java/frc/robot/BuildConstants.java
 CLAUDE.md
+.claude/settings.local.json
+.vscode/extensions.json
+.vscode/settings.json
+.vscode/launch.json

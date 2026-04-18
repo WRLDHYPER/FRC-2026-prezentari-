@@ -47,7 +47,7 @@ public class VisionIOLimelight implements VisionIO {
       // botpose[2] = z (ignored for 2D pose estimation)
       // botpose[3,4] = roll, pitch (ignored)
       inputs.poseYawDegrees = botpose[5];
-      inputs.latencySeconds = botpose[6] / 1000.0; // ms → seconds
+      inputs.latencySeconds = botpose[6] / 1000.0; // convert ms to seconds
       inputs.captureTimestamp = Timer.getFPGATimestamp() - inputs.latencySeconds;
 
       // Extended botpose_wpiblue array (firmware 2025+):

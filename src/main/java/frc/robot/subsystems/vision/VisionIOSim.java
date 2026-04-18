@@ -5,5 +5,5 @@ package frc.robot.subsystems.vision;
  * odometry in sim. Extend this class to inject simulated AprilTag detections if needed.
  */
 public class VisionIOSim implements VisionIO {
-  // All inputs default to their zero/false values — no vision measurements injected in sim.
+  // All inputs default to their zero/false values, no vision measurements injected in sim.
 }

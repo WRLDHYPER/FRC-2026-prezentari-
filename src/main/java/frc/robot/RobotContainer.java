@@ -3,13 +3,12 @@ package frc.robot;
 import com.pathplanner.lib.auto.AutoBuilder;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.wpilibj.GenericHID;
-import edu.wpi.first.wpilibj.XboxController;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.commands.DriveCommands;
+import frc.robot.commands.ShootCommand;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.GyroIO;
@@ -21,6 +20,10 @@ import frc.robot.subsystems.feeder.Feeder;
 import frc.robot.subsystems.feeder.FeederIO;
 import frc.robot.subsystems.feeder.FeederIOSim;
 import frc.robot.subsystems.feeder.FeederIOTalonFX;
+import frc.robot.subsystems.hood.Hood;
+import frc.robot.subsystems.hood.HoodIO;
+import frc.robot.subsystems.hood.HoodIOSim;
+import frc.robot.subsystems.hood.HoodIOTalonFX;
 import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.intake.IntakeIO;
 import frc.robot.subsystems.intake.IntakeIOSim;
@@ -46,6 +49,7 @@ public class RobotContainer {
   private final RollerFloor rollerFloor;
   private final Feeder feeder;
   private final Shooter shooter;
+  private final Hood hood;
   private final Vision vision;
 
   // Controller
@@ -54,7 +58,6 @@ public class RobotContainer {
   // Dashboard inputs
   private final LoggedDashboardChooser<Command> autoChooser;
 
-  /** The container for the robot. Contains subsystems, OI devices, and commands. */
   public RobotContainer() {
     switch (Constants.currentMode) {
       case REAL:
@@ -70,6 +73,7 @@ public class RobotContainer {
         rollerFloor = new RollerFloor(new RollerFloorIOTalonFX());
         feeder = new Feeder(new FeederIOTalonFX());
         shooter = new Shooter(new ShooterIOSparkFlex());
+        hood = new Hood(new HoodIOTalonFX());
         vision =
             new Vision(
                 drive,
@@ -92,6 +96,7 @@ public class RobotContainer {
         rollerFloor = new RollerFloor(new RollerFloorIOSim());
         feeder = new Feeder(new FeederIOSim());
         shooter = new Shooter(new ShooterIOSim());
+        hood = new Hood(new HoodIOSim());
         vision =
             new Vision(
                 drive, new VisionIOSim(), new VisionIOSim(), new VisionIOSim(), new VisionIOSim());
@@ -110,6 +115,7 @@ public class RobotContainer {
         rollerFloor = new RollerFloor(new RollerFloorIO() {});
         feeder = new Feeder(new FeederIO() {});
         shooter = new Shooter(new ShooterIO() {});
+        hood = new Hood(new HoodIO() {});
         vision =
             new Vision(
                 drive, new VisionIO() {}, new VisionIO() {}, new VisionIO() {}, new VisionIO() {});
@@ -147,7 +153,15 @@ public class RobotContainer {
             () -> -controller.getLeftX(),
             () -> -controller.getRightX()));
 
-    // Reset gyro to 0° when B button is pressed
+    // Shoot: aim at hub/pass zone and spin up shooter while R2 is held
+    // XY translation remains active; heading is locked to target; X-locks when stick is released
+    controller
+        .R2()
+        .whileTrue(
+            new ShootCommand(
+                drive, shooter, hood, () -> -controller.getLeftY(), () -> -controller.getLeftX()));
+
+    // Reset gyro to 0 degrees when options button is pressed
     controller
         .options()
         .onTrue(
@@ -157,31 +171,9 @@ public class RobotContainer {
                             new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
                     drive)
                 .ignoringDisable(true));
-
-
-    // Roller floor: left bumper held = run forward
-    controller.cross().whileTrue(Commands.run(rollerFloor::runForward, rollerFloor));
-
-    // Feeder: Y held = run forward
-    controller.circle().whileTrue(Commands.run(feeder::runForward, feeder));
-
-    // Shooter: right trigger held = spin up (TODO: add distance-based LUT)
-    controller
-        .L1()
-        .whileTrue(
-            Commands.run(
-                () ->
-                    shooter.runVolts(
-                        Constants.ShooterConstants.SHOOT_TOP_VOLTS,
-                        Constants.ShooterConstants.SHOOT_BOTTOM_VOLTS),
-                shooter));
   }
 
-  /**
-   * Use this to pass the autonomous command to the main {@link Robot} class.
-   *
-   * @return the command to run in autonomous
-   */
+  /** Returns the autonomous command selected on the dashboard. */
   public Command getAutonomousCommand() {
     return autoChooser.get();
   }

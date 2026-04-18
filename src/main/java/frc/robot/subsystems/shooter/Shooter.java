@@ -19,30 +19,18 @@ public class Shooter extends SubsystemBase {
     Logger.processInputs("Shooter", inputs);
   }
 
-  /**
-   * Run both flywheel pairs at the specified voltages.
-   *
-   * @param topVolts voltage for the top pair
-   * @param bottomVolts voltage for the bottom pair
-   */
-  public void runVolts(double topVolts, double bottomVolts) {
-    io.setTopVoltage(topVolts);
-    io.setBottomVoltage(bottomVolts);
+  /** Run all four motors at the specified voltage. */
+  public void runVolts(double volts) {
+    io.setVoltage(volts);
   }
 
-  /** Stop both flywheel pairs. */
+  /** Stop the shooter. */
   public void stop() {
-    io.setTopVoltage(0.0);
-    io.setBottomVoltage(0.0);
+    io.setVoltage(0.0);
   }
 
-  @AutoLogOutput(key = "Shooter/TopVelocityRotPerSec")
-  public double getTopVelocity() {
-    return inputs.topVelocityRotPerSec;
-  }
-
-  @AutoLogOutput(key = "Shooter/BottomVelocityRotPerSec")
-  public double getBottomVelocity() {
-    return inputs.bottomVelocityRotPerSec;
+  @AutoLogOutput(key = "Shooter/VelocityRotPerSec")
+  public double getVelocity() {
+    return inputs.velocityRotPerSec;
   }
 }

@@ -73,7 +73,7 @@ public class IntakeIOTalonFX implements IntakeIO {
     pivotConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     pivotConfig.Feedback.FeedbackRemoteSensorID = IntakeConstants.PIVOT_CANCODER_ID;
     pivotConfig.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder;
-    // Motor → CANcoder: 37.5:1; CANcoder → pivot axle: 2:1
+    // Motor -> CANcoder: 37.5:1; CANcoder -> pivot axle: 2:1
     // After both ratios: TalonFX reports position in pivot-axle rotations
     pivotConfig.Feedback.RotorToSensorRatio = IntakeConstants.ROTOR_TO_SENSOR_RATIO;
     pivotConfig.Feedback.SensorToMechanismRatio = IntakeConstants.SENSOR_TO_MECHANISM_RATIO;

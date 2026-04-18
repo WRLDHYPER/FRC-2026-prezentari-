@@ -18,7 +18,8 @@ public class Robot extends TimedRobot {
 
     public Robot() {
         m_robotContainer = new RobotContainer();
-        LimelightHelpers.setupPortForwardingUSB(0);
+        LimelightHelpers.setupPortForwardingUSB(1); // LL3A - right
+        LimelightHelpers.setupPortForwardingUSB(2); // LL3A - left
     }
 
     @Override

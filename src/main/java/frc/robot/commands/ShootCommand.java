@@ -158,12 +158,12 @@ public class ShootCommand extends Command {
         // FIX: Pivot moves guarded by flags — only issue the motor command once
         // per transition, not on every loop tick after the timer elapses.
         if (!firstPivotDone && pivotMoveTimer.hasElapsed(timeToFirstPivot)) {
-            intakeSubsystem.pivotIntake(IntakeConstants.kFirstRetractPos);
+           // intakeSubsystem.pivotIntake(IntakeConstants.kFirstRetractPos);
             firstPivotDone = true;
         }
 
         if (!secondPivotDone && pivotMoveTimer.hasElapsed(timeToSecondPivot)) {
-            intakeSubsystem.pivotIntake(IntakeConstants.kSecondRetractPos);
+          //  intakeSubsystem.pivotIntake(IntakeConstants.kSecondRetractPos);
             transferSubsystem.runSpindexer(TransferConstants.kFinalSpindexerSpeed);
             intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed);
             secondPivotDone = true;

@@ -22,6 +22,7 @@ import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.robot.Constants.HeadingLockConstants;
 import frc.robot.Constants.IntakeConstants;
+import frc.robot.Constants.ShooterConstants;
 import frc.robot.Constants.ClimbConstants;
 import frc.robot.commands.ShootCommand;
 import frc.robot.generated.TunerConstants;
@@ -32,11 +33,10 @@ import frc.robot.subsystems.ShooterSubsystem;
 import frc.robot.subsystems.TransferSubsystem;
 
 public class RobotContainer {
-    private double MaxSpeed = 0.95 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond);
-    private double MaxAngularRate = RotationsPerSecond.of(1).in(RadiansPerSecond);
+    private double MaxSpeed = 0.6* TunerConstants.kSpeedAt12Volts.in(MetersPerSecond);
+    private double MaxAngularRate = 0.60* RotationsPerSecond.of(1).in(RadiansPerSecond);
 
     public final CommandPS5Controller driver = new CommandPS5Controller(0);
-    // private final CommandPS5Controller operator = new CommandPS5Controller(1);
 
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
     public final IntakeSubsystem intakeSubsystem = new IntakeSubsystem();
@@ -44,9 +44,9 @@ public class RobotContainer {
     public final ShooterSubsystem shooterSubsystem = new ShooterSubsystem();
     public final ClimbSubsystem climbSubsystem = new ClimbSubsystem();
 
-    // FIX: hubPose is resolved once when the robot is enabled, not inside ShootCommand.initialize().
-    // DriverStation.getAlliance() can block for several seconds if the DS connection isn't ready,
-    // which was causing the 7-8s loop overrun. We resolve it here via a RobotModeTriggers listener
+    // hubPose is resolved once when the robot is enabled, not inside ShootCommand.initialize().
+    // DriverStation.getAlliance() can block for several seconds if the DS connection isn't ready.
+    // We resolve it here via a RobotModeTriggers listener,
     // and cache it so ShootCommand just reads the already-resolved value instantly.
     private Pose2d cachedHubPose = Constants.kBlueHubPose; // safe default until DS connects
 
@@ -76,7 +76,7 @@ public class RobotContainer {
     private final SendableChooser<Command> autoChooser;
 
     public RobotContainer() {
-        // FIX: Resolve alliance and cache hubPose as soon as the robot is enabled.
+        // Resolve alliance and cache hubPose as soon as the robot is enabled.
         // This runs in a trigger callback (not in the robot loop), so getAlliance()
         // blocking here cannot cause a loop overrun in ShootCommand.
         RobotModeTriggers.teleop().or(RobotModeTriggers.autonomous()).onTrue(
@@ -103,6 +103,10 @@ public class RobotContainer {
                 new WaitCommand(IntakeConstants.kIntakeStartTime),
                 new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed))
             )
+        );
+
+        new EventTrigger("RestartIntake").onTrue(
+            new InstantCommand(() -> intakeSubsystem.runIntake(IntakeConstants.kCollectSpeed))
         );
 
         NamedCommands.registerCommand("StopAndStowIntakeCommand",
@@ -180,9 +184,11 @@ public class RobotContainer {
         // Unstuck shooter
         driver.square().onTrue(
             Commands.sequence(
-                new InstantCommand(() -> shooterSubsystem.setVoltage(12.0)),
-                new WaitCommand(1.5),
-                new InstantCommand(() -> transferSubsystem.runFeeder(1.0))
+                new InstantCommand(() -> shooterSubsystem.setVoltage(ShooterConstants.kIdleVoltage)),
+                new InstantCommand(() -> transferSubsystem.runFeeder(-1.0)),
+                new InstantCommand(() -> transferSubsystem.runSpindexer(-0.8)),
+                new WaitCommand(2.0),
+                new InstantCommand(() -> transferSubsystem.stopTransfer())
             )
         );
 

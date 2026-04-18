@@ -69,7 +69,7 @@ public class IntakeSubsystem extends SubsystemBase {
         var talonFXConfigs = new TalonFXConfiguration();
         var slot0Configs = talonFXConfigs.Slot0;
 
-        slot0Configs.kP = 20;
+        slot0Configs.kP = 10;
         slot0Configs.kI = 3.5;
         slot0Configs.kD = 0;
 
@@ -91,7 +91,7 @@ public class IntakeSubsystem extends SubsystemBase {
         intakeMotorConfig
             .idleMode(IdleMode.kCoast)
             .inverted(false)
-            .smartCurrentLimit(60);
+            .smartCurrentLimit(80);
 
         intakeMotor.configure(intakeMotorConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     }

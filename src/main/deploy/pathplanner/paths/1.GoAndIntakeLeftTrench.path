@@ -8,36 +8,36 @@
       },
       "prevControl": null,
       "nextControl": {
-        "x": 5.506130835202167,
-        "y": 7.320294142992613
+        "x": 5.555690565411994,
+        "y": 7.344678498251073
       },
       "isLocked": false,
       "linkedName": null
     },
     {
       "anchor": {
-        "x": 7.25,
-        "y": 7.4
+        "x": 7.45,
+        "y": 7.25
       },
       "prevControl": {
-        "x": 6.482554290158928,
-        "y": 7.668328507923698
+        "x": 6.972044985825388,
+        "y": 7.775489136557161
       },
       "nextControl": {
-        "x": 8.752966938678261,
-        "y": 6.874505009354082
+        "x": 7.934978928012245,
+        "y": 6.7167883993859165
       },
       "isLocked": false,
       "linkedName": null
     },
     {
       "anchor": {
-        "x": 7.8,
-        "y": 4.55
+        "x": 7.75,
+        "y": 4.25
       },
       "prevControl": {
-        "x": 7.737677796405937,
-        "y": 4.978551253764257
+        "x": 7.75,
+        "y": 4.879101701297145
       },
       "nextControl": null,
       "isLocked": false,
@@ -64,7 +64,13 @@
   "eventMarkers": [
     {
       "name": "StartAndExtendIntakeTrigger",
-      "waypointRelativePos": 0.5,
+      "waypointRelativePos": 0.35,
+      "endWaypointRelativePos": null,
+      "command": null
+    },
+    {
+      "name": "RestartIntake",
+      "waypointRelativePos": 1.15,
       "endWaypointRelativePos": null,
       "command": null
     }
@@ -79,7 +85,7 @@
   },
   "goalEndState": {
     "velocity": 0.0,
-    "rotation": -100.0
+    "rotation": -90.0
   },
   "reversed": false,
   "folder": "Left Trench",

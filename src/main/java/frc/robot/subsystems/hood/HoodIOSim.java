@@ -5,7 +5,7 @@ import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import frc.robot.HoodConstants;
+import frc.robot.constants.HoodConstants;
 
 /** Physics sim implementation of Hood IO. */
 public class HoodIOSim implements HoodIO {

@@ -106,7 +106,6 @@ public class VisionIOLimelight implements VisionIO {
   public void setRobotOrientation(double yawDegrees, double yawRateDegPerSec) {
     // MegaTag2 requires robot orientation: [yaw, yawRate, pitch, pitchRate, roll, rollRate]
     orientationEntry.set(new double[] {yawDegrees, yawRateDegPerSec, 0.0, 0.0, 0.0, 0.0});
-    NetworkTableInstance.getDefault().flush();
   }
 
   public String getName() {

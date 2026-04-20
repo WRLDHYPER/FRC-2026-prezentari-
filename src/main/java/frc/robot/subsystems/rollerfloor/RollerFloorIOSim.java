@@ -4,7 +4,7 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import frc.robot.RollerFloorConstants;
+import frc.robot.constants.RollerFloorConstants;
 
 /** Physics sim implementation of RollerFloor IO. */
 public class RollerFloorIOSim implements RollerFloorIO {

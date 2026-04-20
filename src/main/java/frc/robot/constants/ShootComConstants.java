@@ -1,4 +1,4 @@
-package frc.robot;
+package frc.robot.constants;
 
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.interpolation.InterpolatingDoubleTreeMap;
@@ -6,7 +6,7 @@ import edu.wpi.first.math.interpolation.InterpolatingDoubleTreeMap;
 /**
  * Constants for the shoot command: target positions, LUTs, heading PID, and readiness thresholds.
  */
-public final class ShootConstants {
+public final class ShootComConstants {
 
   // Target positions in blue-side WPILib origin coordinates (meters)
   // Hub center from maple-sim Arena2026Rebuilt source (RebuiltHub.blueHubPose)

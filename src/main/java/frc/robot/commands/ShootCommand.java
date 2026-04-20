@@ -11,8 +11,8 @@ import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj2.command.Command;
-import frc.robot.Constants;
-import frc.robot.ShootConstants;
+import frc.robot.constants.Constants;
+import frc.robot.constants.ShootComConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.feeder.Feeder;
 import frc.robot.subsystems.hood.Hood;
@@ -49,12 +49,12 @@ public class ShootCommand extends Command {
 
   private final ProfiledPIDController headingController =
       new ProfiledPIDController(
-          ShootConstants.HEADING_KP,
+          ShootComConstants.HEADING_KP,
           0.0,
-          ShootConstants.HEADING_KD,
+          ShootComConstants.HEADING_KD,
           new TrapezoidProfile.Constraints(
-              ShootConstants.HEADING_MAX_VEL_RAD_PER_S,
-              ShootConstants.HEADING_MAX_ACCEL_RAD_PER_S2));
+              ShootComConstants.HEADING_MAX_VEL_RAD_PER_S,
+              ShootComConstants.HEADING_MAX_ACCEL_RAD_PER_S2));
 
   private TargetType targetType = TargetType.HUB;
   // Current target heading — stored as field so isReadyToFire() can read it without recalculating
@@ -123,11 +123,11 @@ public class ShootCommand extends Command {
 
     currentTargetHeading =
         new Rotation2d(dx, dy)
-            .plus(Rotation2d.fromRadians(ShootConstants.SHOOTER_HEADING_OFFSET_RADIANS));
+            .plus(Rotation2d.fromRadians(ShootComConstants.SHOOTER_HEADING_OFFSET_RADIANS));
 
     // Always spin up shooter and position hood
-    shooter.runVolts(ShootConstants.SHOOT_VOLTAGE_LUT.get(distance));
-    hood.setAngle(ShootConstants.HOOD_ANGLE_LUT.get(distance));
+    shooter.runVolts(ShootComConstants.SHOOT_VOLTAGE_LUT.get(distance));
+    hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distance));
 
     // Only feed once heading is locked and shooter is at speed
     boolean ready = isReadyToFire();
@@ -193,7 +193,7 @@ public class ShootCommand extends Command {
     // Disable sim firing before anything else so no stray shots fire during cleanup
     shooter.setSimFiringEnabled(false);
     // Leave the shooter spinning slowly so it spins up faster on the next shot
-    shooter.runVolts(ShootConstants.SHOOTER_IDLE_VOLTS);
+    shooter.runVolts(ShootComConstants.SHOOTER_IDLE_VOLTS);
     hood.retract();
     feeder.stop();
     rollerFloor.stop();
@@ -216,8 +216,8 @@ public class ShootCommand extends Command {
         Math.abs(
             MathUtil.angleModulus(
                 drive.getRotation().getRadians() - currentTargetHeading.getRadians()));
-    boolean headingOk = headingError < ShootConstants.HEADING_TOLERANCE_RADIANS;
-    boolean shooterOk = shooter.getVelocity() >= ShootConstants.SHOOTER_READY_MIN_RPS;
+    boolean headingOk = headingError < ShootComConstants.HEADING_TOLERANCE_RADIANS;
+    boolean shooterOk = shooter.getVelocity() >= ShootComConstants.SHOOTER_READY_MIN_RPS;
     return headingOk && shooterOk;
   }
 
@@ -225,7 +225,7 @@ public class ShootCommand extends Command {
     Pose2d pose = drive.getPose();
     if (isInShootZone(pose)) {
       targetType = TargetType.HUB;
-    } else if (pose.getY() < ShootConstants.PASS_ZONE_Y_THRESHOLD) {
+    } else if (pose.getY() < ShootComConstants.PASS_ZONE_Y_THRESHOLD) {
       targetType = TargetType.PASS_1;
     } else {
       targetType = TargetType.PASS_2;
@@ -235,15 +235,15 @@ public class ShootCommand extends Command {
   /** Seed shooter voltage and hood angle from LUT at the current distance. */
   private void applyShooterState() {
     double distance = drive.getPose().getTranslation().getDistance(getTarget());
-    shooter.runVolts(ShootConstants.SHOOT_VOLTAGE_LUT.get(distance));
-    hood.setAngle(ShootConstants.HOOD_ANGLE_LUT.get(distance));
+    shooter.runVolts(ShootComConstants.SHOOT_VOLTAGE_LUT.get(distance));
+    hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distance));
   }
 
   private Translation2d getTarget() {
     return switch (targetType) {
-      case HUB -> flipIfRed(ShootConstants.HUB_BLUE);
-      case PASS_1 -> flipIfRed(ShootConstants.PASS_ZONE_1_BLUE);
-      case PASS_2 -> flipIfRed(ShootConstants.PASS_ZONE_2_BLUE);
+      case HUB -> flipIfRed(ShootComConstants.HUB_BLUE);
+      case PASS_1 -> flipIfRed(ShootComConstants.PASS_ZONE_1_BLUE);
+      case PASS_2 -> flipIfRed(ShootComConstants.PASS_ZONE_2_BLUE);
     };
   }
 
@@ -260,11 +260,12 @@ public class ShootCommand extends Command {
 
     double xMax =
         isRed
-            ? Constants.FIELD_LENGTH_METERS - ShootConstants.SHOOT_ZONE_X_MAX
-            : ShootConstants.SHOOT_ZONE_X_MAX;
+            ? Constants.FIELD_LENGTH_METERS - ShootComConstants.SHOOT_ZONE_X_MAX
+            : ShootComConstants.SHOOT_ZONE_X_MAX;
 
     boolean xInZone = isRed ? x >= xMax : x <= xMax;
-    boolean yInZone = y >= ShootConstants.SHOOT_ZONE_Y_MIN && y <= ShootConstants.SHOOT_ZONE_Y_MAX;
+    boolean yInZone =
+        y >= ShootComConstants.SHOOT_ZONE_Y_MIN && y <= ShootComConstants.SHOOT_ZONE_Y_MAX;
     return xInZone && yInZone;
   }
 

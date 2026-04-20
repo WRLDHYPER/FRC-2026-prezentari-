@@ -1,4 +1,4 @@
-package frc.robot;
+package frc.robot.constants;
 
 /** Tuning constants for the intake pivot and roller. CAN IDs are in {@link DeviceConstants}. */
 public final class IntakeConstants {
@@ -19,8 +19,8 @@ public final class IntakeConstants {
   public static final double PIVOT_STOWED_ROTATIONS = 0.33;
   public static final double PIVOT_AT_GOAL_TOLERANCE_ROTATIONS = 0.02;
 
-  // CANcoder absolute offset - TODO: calibrate with Phoenix Tuner X
-  public static final double CANCODER_OFFSET_ROTATIONS = 0.0; // TODO: calibrate
+  // CANcoder absolute offset
+  public static final double CANCODER_OFFSET_ROTATIONS = -0.08056640625;
 
   // MotionMagic PID (Slot 0) — mockup estimates, tune on real robot
   public static final double PIVOT_KP = 120.0; // TODO: tune

@@ -8,8 +8,9 @@ import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.VisionConstants;
+import frc.robot.constants.VisionConstants;
 import frc.robot.subsystems.drive.Drive;
 import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.Logger;
@@ -19,6 +20,9 @@ import org.littletonrobotics.junction.Logger;
  * measurements into the drive's pose estimator via {@link Drive#addVisionMeasurement}.
  */
 public class Vision extends SubsystemBase {
+  // How long (seconds) without an accepted vision measurement before odometry is re-seeded.
+  private static final double STALE_SEED_TIMEOUT = 3.0;
+
   private final Drive drive;
   private final VisionIO[] ios;
   private final VisionIOInputsAutoLogged[] inputs;
@@ -26,6 +30,10 @@ public class Vision extends SubsystemBase {
   private final BooleanSupplier[] cameraEnabled;
   // Robot-to-camera transforms for ray visualization. May be shorter than ios.length.
   private final Transform3d[] robotToCameras;
+
+  // Odometry seeding state
+  private boolean hasSeededFromVision = false;
+  private double lastVisionUpdateTimestamp = 0.0;
 
   /**
    * @param drive Drive subsystem (receives accepted vision measurements).
@@ -109,13 +117,27 @@ public class Vision extends SubsystemBase {
     if (in.tagAmbiguity > VisionConstants.MAX_AMBIGUITY && in.tagCount < 2) return;
 
     Pose2d visionPose = new Pose2d(in.poseX, in.poseY, Rotation2d.fromDegrees(in.poseYawDegrees));
+    double now = Timer.getFPGATimestamp();
+    boolean isStale = (now - lastVisionUpdateTimestamp) > STALE_SEED_TIMEOUT;
+
+    // Seed odometry directly when we have no prior fix or vision has been absent too long.
+    // This bypasses the distance filter that would otherwise reject the large correction.
+    if (!hasSeededFromVision || isStale) {
+      drive.setPose(visionPose);
+      hasSeededFromVision = true;
+      lastVisionUpdateTimestamp = now;
+      Logger.recordOutput("Vision/Seeded", true);
+      return;
+    }
+
+    Logger.recordOutput("Vision/Seeded", false);
 
     // Reject poses that are too far from current odometry estimate (likely false positives)
     double distToOdometry =
         visionPose.getTranslation().getDistance(drive.getPose().getTranslation());
     if (distToOdometry > VisionConstants.MAX_POSE_DISTANCE_METERS) return;
 
-    // Scale standard deviations by distance and tag count
+    // Scale standard deviations by tag count
     Matrix<N3, N1> stdDevs;
     if (in.tagCount >= 2) {
       stdDevs =
@@ -132,5 +154,6 @@ public class Vision extends SubsystemBase {
     }
 
     drive.addVisionMeasurement(visionPose, in.captureTimestamp, stdDevs);
+    lastVisionUpdateTimestamp = now;
   }
 }

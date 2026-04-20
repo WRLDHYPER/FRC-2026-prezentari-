@@ -1,7 +1,7 @@
 package frc.robot.subsystems.rollerfloor;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.RollerFloorConstants;
+import frc.robot.constants.RollerFloorConstants;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 

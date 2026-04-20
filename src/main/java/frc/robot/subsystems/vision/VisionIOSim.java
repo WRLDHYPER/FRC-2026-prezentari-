@@ -8,7 +8,7 @@ import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.wpilibj.Timer;
-import frc.robot.VisionConstants;
+import frc.robot.constants.VisionConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;

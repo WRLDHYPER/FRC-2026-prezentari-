@@ -11,7 +11,10 @@ import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.commands.DriveCommands;
-import frc.robot.commands.ShootCommand;
+// import frc.robot.commands.ShootCommand;
+import frc.robot.constants.Constants;
+import frc.robot.constants.IntakeConstants;
+import frc.robot.constants.VisionConstants;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.GyroIO;
@@ -36,10 +39,10 @@ import frc.robot.subsystems.rollerfloor.RollerFloor;
 import frc.robot.subsystems.rollerfloor.RollerFloorIO;
 import frc.robot.subsystems.rollerfloor.RollerFloorIOSim;
 import frc.robot.subsystems.rollerfloor.RollerFloorIOTalonFX;
-import frc.robot.subsystems.shooter.Shooter;
-import frc.robot.subsystems.shooter.ShooterIO;
-import frc.robot.subsystems.shooter.ShooterIOSim;
-import frc.robot.subsystems.shooter.ShooterIOTalonFX;
+// import frc.robot.subsystems.shooter.Shooter;
+// import frc.robot.subsystems.shooter.ShooterIO;
+// import frc.robot.subsystems.shooter.ShooterIOSim;
+// import frc.robot.subsystems.shooter.ShooterIOTalonFX;
 import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOLimelight;
@@ -57,7 +60,7 @@ public class RobotContainer {
   private final Intake intake;
   private final RollerFloor rollerFloor;
   private final Feeder feeder;
-  private final Shooter shooter;
+  // private final Shooter shooter;
   private final Hood hood;
   private final Vision vision;
 
@@ -89,7 +92,7 @@ public class RobotContainer {
         intake = new Intake(new IntakeIOTalonFX());
         rollerFloor = new RollerFloor(new RollerFloorIOTalonFX());
         feeder = new Feeder(new FeederIOTalonFX());
-        shooter = new Shooter(new ShooterIOTalonFX());
+        // shooter = new Shooter(new ShooterIOTalonFX());
         hood = new Hood(new HoodIOTalonFX());
         vision =
             new Vision(
@@ -124,12 +127,12 @@ public class RobotContainer {
         intake = new Intake(intakeIOSim);
         rollerFloor = new RollerFloor(new RollerFloorIOSim());
         feeder = new Feeder(new FeederIOSim());
-        shooter =
-            new Shooter(
-                new ShooterIOSim(
-                    driveSimulation::getSimulatedDriveTrainPose,
-                    intakeIOSim::getRobotFuelCount,
-                    intakeIOSim::consumeGamePieces));
+        // shooter =
+        //     new Shooter(
+        //         new ShooterIOSim(
+        //             driveSimulation::getSimulatedDriveTrainPose,
+        //             intakeIOSim::getRobotFuelCount,
+        //             intakeIOSim::consumeGamePieces));
         hood = new Hood(new HoodIOSim());
         vision =
             new Vision(
@@ -163,7 +166,7 @@ public class RobotContainer {
         intake = new Intake(new IntakeIO() {});
         rollerFloor = new RollerFloor(new RollerFloorIO() {});
         feeder = new Feeder(new FeederIO() {});
-        shooter = new Shooter(new ShooterIO() {});
+        // shooter = new Shooter(new ShooterIO() {});
         hood = new Hood(new HoodIO() {});
         vision =
             new Vision(
@@ -191,6 +194,69 @@ public class RobotContainer {
         "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
 
     configureButtonBindings();
+  }
+
+  private void configureButtonBindings() {
+    // Default command, normal field-relative drive
+    drive.setDefaultCommand(
+        DriveCommands.joystickDrive(
+            drive,
+            () -> -controller.getLeftY(),
+            () -> -controller.getLeftX(),
+            () -> -controller.getRightX()));
+
+    // Intake controls
+    // Cross: deploy intake and start roller
+    controller.cross().onTrue(Commands.runOnce(intake::deploy, intake));
+    // Triangle: stop roller and retract intake to stowed
+    controller.triangle().onTrue(Commands.runOnce(intake::partialStow, intake));
+    // Circle: run roller floor
+    controller.circle().onTrue(Commands.runOnce(rollerFloor::runForward, rollerFloor));
+    // Square: stop roller floor
+    controller.square().onTrue(Commands.runOnce(rollerFloor::stop, rollerFloor));
+    // PovUp: run the feeder
+    controller.povUp().onTrue(Commands.runOnce(feeder::runForward, feeder));
+    // PovDown: stop the feeder
+    controller.povDown().onTrue(Commands.runOnce(feeder::stop, feeder));
+
+    // Shoot: autoaim to hub, spin up shooter, run feeder while R1 is held
+    // XY translation remains active via left joystick; heading locks to hub
+    // (Shooter motors not installed — commented out for deployment)
+    // controller
+    //     .R1()
+    //     .whileTrue(
+    //         new ShootCommand(
+    //             drive,
+    //             shooter,
+    //             hood,
+    //             feeder,
+    //             rollerFloor,
+    //             intake,
+    //             () -> -controller.getLeftY(),
+    //             () -> -controller.getLeftX()));
+
+    // Reset gyro to 0 degrees when options button is pressed
+    controller
+        .options()
+        .onTrue(
+            Commands.runOnce(
+                    () ->
+                        drive.setPose(
+                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                    drive)
+                .ignoringDisable(true));
+  }
+
+  /**
+   * Camera transforms in left, right, front, back order — matches the VisionIO constructor order.
+   */
+  private static Transform3d[] cameraTransforms() {
+    return new Transform3d[] {
+      VisionConstants.ROBOT_TO_LIMELIGHT_LEFT,
+      VisionConstants.ROBOT_TO_LIMELIGHT_RIGHT,
+      VisionConstants.ROBOT_TO_LIMELIGHT_FRONT,
+      VisionConstants.ROBOT_TO_LIMELIGHT_BACK
+    };
   }
 
   /** Called every robot period to log 3D component poses for AdvantageScope visualization. */
@@ -229,64 +295,6 @@ public class RobotContainer {
     Logger.recordOutput("MapleSimRobotPose", driveSimulation.getSimulatedDriveTrainPose());
     Logger.recordOutput(
         "MapleSimFuelPositions", SimulatedArena.getInstance().getGamePiecesArrayByType("Fuel"));
-  }
-
-  private void configureButtonBindings() {
-    // Default command, normal field-relative drive
-    drive.setDefaultCommand(
-        DriveCommands.joystickDrive(
-            drive,
-            () -> -controller.getLeftY(),
-            () -> -controller.getLeftX(),
-            () -> -controller.getRightX()));
-
-    // Intake controls
-    // Cross: deploy arm and start roller
-    controller.cross().onTrue(Commands.runOnce(intake::deploy, intake));
-    // Circle: stop roller, keep arm deployed
-    controller.circle().onTrue(Commands.runOnce(intake::stopRoller, intake));
-    // Triangle: stop roller and retract arm to stowed
-    controller.triangle().onTrue(Commands.runOnce(intake::retract, intake));
-    // Square: move arm to partial stow position
-    controller.square().onTrue(Commands.runOnce(intake::partialStow, intake));
-
-    // Shoot: autoaim to hub, spin up shooter, run feeder while R1 is held
-    // XY translation remains active via left joystick; heading locks to hub
-    controller
-        .R1()
-        .whileTrue(
-            new ShootCommand(
-                drive,
-                shooter,
-                hood,
-                feeder,
-                rollerFloor,
-                intake,
-                () -> -controller.getLeftY(),
-                () -> -controller.getLeftX()));
-
-    // Reset gyro to 0 degrees when options button is pressed
-    controller
-        .options()
-        .onTrue(
-            Commands.runOnce(
-                    () ->
-                        drive.setPose(
-                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
-                    drive)
-                .ignoringDisable(true));
-  }
-
-  /**
-   * Camera transforms in left, right, front, back order — matches the VisionIO constructor order.
-   */
-  private static Transform3d[] cameraTransforms() {
-    return new Transform3d[] {
-      VisionConstants.ROBOT_TO_LIMELIGHT_LEFT,
-      VisionConstants.ROBOT_TO_LIMELIGHT_RIGHT,
-      VisionConstants.ROBOT_TO_LIMELIGHT_FRONT,
-      VisionConstants.ROBOT_TO_LIMELIGHT_BACK
-    };
   }
 
   /** Returns the autonomous command selected on the dashboard. */

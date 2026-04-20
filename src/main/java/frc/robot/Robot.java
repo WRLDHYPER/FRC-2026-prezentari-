@@ -2,7 +2,9 @@ package frc.robot;
 
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
-import frc.robot.Constants.Mode;
+import frc.robot.constants.Constants;
+import frc.robot.constants.Constants.Mode;
+import frc.robot.util.LimelightHelpers;
 import org.ironmaple.simulation.SimulatedArena;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
@@ -17,6 +19,11 @@ public class Robot extends LoggedRobot {
   private RobotContainer robotContainer;
 
   public Robot() {
+    // Setup 3A Limelights
+    LimelightHelpers.setupPortForwardingUSB(1); // limelight-left
+    LimelightHelpers.setupPortForwardingUSB(3); // limelight-right
+    LimelightHelpers.setupPortForwardingUSB(4); // limelight-front
+
     // Record metadata
     Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
     Logger.recordMetadata("BuildDate", BuildConstants.BUILD_DATE);
@@ -127,6 +134,7 @@ public class Robot extends LoggedRobot {
   /** This function is called periodically whilst in simulation. */
   @Override
   public void simulationPeriodic() {
+    if (Constants.currentMode != Mode.SIM) return;
     SimulatedArena.getInstance().simulationPeriodic();
     robotContainer.updateSimulation();
   }

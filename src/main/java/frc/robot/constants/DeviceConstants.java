@@ -1,4 +1,4 @@
-package frc.robot;
+package frc.robot.constants;
 
 /** All CAN device IDs, grouped by subsystem. Edit this file to reassign IDs. */
 public final class DeviceConstants {

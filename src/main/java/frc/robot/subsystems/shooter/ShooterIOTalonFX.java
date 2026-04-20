@@ -14,9 +14,9 @@ import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
-import frc.robot.Constants;
-import frc.robot.DeviceConstants;
-import frc.robot.ShooterConstants;
+import frc.robot.constants.Constants;
+import frc.robot.constants.DeviceConstants;
+import frc.robot.constants.ShooterConstants;
 
 /**
  * Shooter IO implementation for four Kraken X60 TalonFX controllers on a single drum shaft.

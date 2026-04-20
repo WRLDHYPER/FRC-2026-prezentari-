@@ -15,9 +15,9 @@ import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
-import frc.robot.Constants;
-import frc.robot.DeviceConstants;
-import frc.robot.HoodConstants;
+import frc.robot.constants.Constants;
+import frc.robot.constants.DeviceConstants;
+import frc.robot.constants.HoodConstants;
 
 /** Hood IO implementation for a TalonFX motor with built-in encoder feedback. Gear train: 3:1. */
 public class HoodIOTalonFX implements HoodIO {

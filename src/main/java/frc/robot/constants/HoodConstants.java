@@ -1,4 +1,4 @@
-package frc.robot;
+package frc.robot.constants;
 
 /** Tuning constants for the hood. CAN IDs are in {@link DeviceConstants}. */
 public final class HoodConstants {

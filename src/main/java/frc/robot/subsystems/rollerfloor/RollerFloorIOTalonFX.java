@@ -12,9 +12,9 @@ import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
-import frc.robot.Constants;
-import frc.robot.DeviceConstants;
-import frc.robot.RollerFloorConstants;
+import frc.robot.constants.Constants;
+import frc.robot.constants.DeviceConstants;
+import frc.robot.constants.RollerFloorConstants;
 
 /** RollerFloor IO implementation for a single Kraken X60 TalonFX on the CANivore bus. */
 public class RollerFloorIOTalonFX implements RollerFloorIO {

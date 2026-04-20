@@ -4,7 +4,7 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import frc.robot.FeederConstants;
+import frc.robot.constants.FeederConstants;
 
 /** Physics sim implementation of Feeder IO. Models the lead motor only. */
 public class FeederIOSim implements FeederIO {

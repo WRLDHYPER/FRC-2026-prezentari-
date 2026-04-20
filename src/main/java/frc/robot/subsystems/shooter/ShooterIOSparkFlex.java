@@ -8,8 +8,8 @@ import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import edu.wpi.first.math.filter.Debouncer;
-import frc.robot.DeviceConstants;
-import frc.robot.ShooterConstants;
+import frc.robot.constants.DeviceConstants;
+import frc.robot.constants.ShooterConstants;
 
 /**
  * Shooter IO implementation for four NEO Vortex SparkFlex controllers on a single drum shaft.

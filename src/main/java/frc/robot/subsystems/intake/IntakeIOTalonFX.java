@@ -11,6 +11,7 @@ import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
+import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.SensorDirectionValue;
 import edu.wpi.first.math.filter.Debouncer;
@@ -18,9 +19,9 @@ import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
-import frc.robot.Constants;
-import frc.robot.DeviceConstants;
-import frc.robot.IntakeConstants;
+import frc.robot.constants.Constants;
+import frc.robot.constants.DeviceConstants;
+import frc.robot.constants.IntakeConstants;
 
 /**
  * Intake IO implementation for a TalonFX pivot motor with FusedCANcoder feedback and a TalonFX
@@ -66,11 +67,13 @@ public class IntakeIOTalonFX implements IntakeIO {
     // Configure CANcoder
     CANcoderConfiguration encoderConfig = new CANcoderConfiguration();
     encoderConfig.MagnetSensor.MagnetOffset = IntakeConstants.CANCODER_OFFSET_ROTATIONS;
-    encoderConfig.MagnetSensor.SensorDirection = SensorDirectionValue.CounterClockwise_Positive;
+    encoderConfig.MagnetSensor.SensorDirection = SensorDirectionValue.Clockwise_Positive;
+    encoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 1;
     tryUntilOk(5, () -> pivotEncoder.getConfigurator().apply(encoderConfig, 0.25));
 
     // Configure pivot motor with FusedCANcoder feedback
     TalonFXConfiguration pivotConfig = new TalonFXConfiguration();
+    pivotConfig.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
     pivotConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     pivotConfig.Feedback.FeedbackRemoteSensorID = DeviceConstants.Intake.PIVOT_CANCODER_ID;
     pivotConfig.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder;

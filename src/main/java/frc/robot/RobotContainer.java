@@ -2,7 +2,10 @@ package frc.robot;
 
 import com.pathplanner.lib.auto.AutoBuilder;
 import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
@@ -13,6 +16,7 @@ import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.GyroIO;
 import frc.robot.subsystems.drive.GyroIOPigeon2;
+import frc.robot.subsystems.drive.GyroIOSim;
 import frc.robot.subsystems.drive.ModuleIO;
 import frc.robot.subsystems.drive.ModuleIOSim;
 import frc.robot.subsystems.drive.ModuleIOTalonFX;
@@ -35,11 +39,16 @@ import frc.robot.subsystems.rollerfloor.RollerFloorIOTalonFX;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.shooter.ShooterIO;
 import frc.robot.subsystems.shooter.ShooterIOSim;
-import frc.robot.subsystems.shooter.ShooterIOSparkFlex;
+import frc.robot.subsystems.shooter.ShooterIOTalonFX;
 import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOLimelight;
 import frc.robot.subsystems.vision.VisionIOSim;
+import java.util.function.BooleanSupplier;
+import org.ironmaple.simulation.SimulatedArena;
+import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
+import org.ironmaple.simulation.seasonspecific.rebuilt2026.Arena2026Rebuilt;
+import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
 
 public class RobotContainer {
@@ -51,6 +60,13 @@ public class RobotContainer {
   private final Shooter shooter;
   private final Hood hood;
   private final Vision vision;
+
+  // maple-sim drivetrain (non-null only in SIM mode)
+  private SwerveDriveSimulation driveSimulation = null;
+
+  // Hopper deploy progress: 0.0 = fully retracted, 1.0 = fully extended. Latches at its maximum
+  // so the hopper smoothly follows the intake during first deployment, then stays extended.
+  private double hopperExtendProgress = 0.0;
 
   // Controller
   private final CommandPS5Controller controller = new CommandPS5Controller(0);
@@ -68,15 +84,18 @@ public class RobotContainer {
                 new ModuleIOTalonFX(TunerConstants.FrontLeft),
                 new ModuleIOTalonFX(TunerConstants.FrontRight),
                 new ModuleIOTalonFX(TunerConstants.BackLeft),
-                new ModuleIOTalonFX(TunerConstants.BackRight));
+                new ModuleIOTalonFX(TunerConstants.BackRight),
+                pose -> {});
         intake = new Intake(new IntakeIOTalonFX());
         rollerFloor = new RollerFloor(new RollerFloorIOTalonFX());
         feeder = new Feeder(new FeederIOTalonFX());
-        shooter = new Shooter(new ShooterIOSparkFlex());
+        shooter = new Shooter(new ShooterIOTalonFX());
         hood = new Hood(new HoodIOTalonFX());
         vision =
             new Vision(
                 drive,
+                new BooleanSupplier[] {null, null, intake::isDeployed, null},
+                cameraTransforms(),
                 new VisionIOLimelight("limelight-left"),
                 new VisionIOLimelight("limelight-right"),
                 new VisionIOLimelight("limelight-front"),
@@ -84,22 +103,51 @@ public class RobotContainer {
         break;
 
       case SIM:
-        // Sim robot, instantiate physics sim IO implementations
+        // Register the 2026 REBUILT arena (must happen before any getInstance() call)
+        SimulatedArena.overrideInstance(new Arena2026Rebuilt());
+        // Create maple-sim physics world for swerve
+        driveSimulation =
+            new SwerveDriveSimulation(
+                Drive.getMapleSimConfig(), new Pose2d(3, 3, new Rotation2d()));
+        SimulatedArena.getInstance().addDriveTrainSimulation(driveSimulation);
         drive =
             new Drive(
-                new GyroIO() {},
-                new ModuleIOSim(TunerConstants.FrontLeft),
-                new ModuleIOSim(TunerConstants.FrontRight),
-                new ModuleIOSim(TunerConstants.BackLeft),
-                new ModuleIOSim(TunerConstants.BackRight));
-        intake = new Intake(new IntakeIOSim());
+                new GyroIOSim(driveSimulation.getGyroSimulation()),
+                new ModuleIOSim(driveSimulation.getModules()[0]),
+                new ModuleIOSim(driveSimulation.getModules()[1]),
+                new ModuleIOSim(driveSimulation.getModules()[2]),
+                new ModuleIOSim(driveSimulation.getModules()[3]),
+                driveSimulation::setSimulationWorldPose);
+        // Sync odometry to the simulation's spawn pose (odometry defaults to (0,0,0°))
+        drive.setPose(new Pose2d(3, 3, new Rotation2d()));
+        IntakeIOSim intakeIOSim = new IntakeIOSim(driveSimulation);
+        intake = new Intake(intakeIOSim);
         rollerFloor = new RollerFloor(new RollerFloorIOSim());
         feeder = new Feeder(new FeederIOSim());
-        shooter = new Shooter(new ShooterIOSim());
+        shooter =
+            new Shooter(
+                new ShooterIOSim(
+                    driveSimulation::getSimulatedDriveTrainPose,
+                    intakeIOSim::getRobotFuelCount,
+                    intakeIOSim::consumeGamePieces));
         hood = new Hood(new HoodIOSim());
         vision =
             new Vision(
-                drive, new VisionIOSim(), new VisionIOSim(), new VisionIOSim(), new VisionIOSim());
+                drive,
+                new BooleanSupplier[] {null, null, intake::isDeployed, null},
+                cameraTransforms(),
+                new VisionIOSim(
+                    driveSimulation::getSimulatedDriveTrainPose,
+                    VisionConstants.ROBOT_TO_LIMELIGHT_LEFT),
+                new VisionIOSim(
+                    driveSimulation::getSimulatedDriveTrainPose,
+                    VisionConstants.ROBOT_TO_LIMELIGHT_RIGHT),
+                new VisionIOSim(
+                    driveSimulation::getSimulatedDriveTrainPose,
+                    VisionConstants.ROBOT_TO_LIMELIGHT_FRONT),
+                new VisionIOSim(
+                    driveSimulation::getSimulatedDriveTrainPose,
+                    VisionConstants.ROBOT_TO_LIMELIGHT_BACK));
         break;
 
       default:
@@ -110,7 +158,8 @@ public class RobotContainer {
                 new ModuleIO() {},
                 new ModuleIO() {},
                 new ModuleIO() {},
-                new ModuleIO() {});
+                new ModuleIO() {},
+                pose -> {});
         intake = new Intake(new IntakeIO() {});
         rollerFloor = new RollerFloor(new RollerFloorIO() {});
         feeder = new Feeder(new FeederIO() {});
@@ -144,6 +193,44 @@ public class RobotContainer {
     configureButtonBindings();
   }
 
+  /** Called every robot period to log 3D component poses for AdvantageScope visualization. */
+  public void updateVisualization() {
+    // Robot pose for AdvantageScope field/3D views
+    Logger.recordOutput("RobotPose", drive.getPose());
+
+    // Component 0: Intake pivot — 0 rot = deployed (down), ~0.33 rot = stowed (~120°)
+    double intakeAngleRad = -intake.getPivotPosition() * 2 * Math.PI;
+
+    // Component 1: Hopper — tracks the pivot during first deployment, then permanently latches
+    // at its furthest-extended position. Retracting the arm later does not pull the hopper back.
+    hopperExtendProgress =
+        Math.max(
+            hopperExtendProgress,
+            1.0 - intake.getPivotPosition() / IntakeConstants.PIVOT_STOWED_ROTATIONS);
+    double hopperOffsetX = Math.max(0.0, Math.min(0.29, hopperExtendProgress * 0.29));
+
+    // Component 2: Hood — 0 rot = 0°, 1.4 rot = 32° physical angle
+    double hoodAngleRad = -hood.getPosition() * (32.0 / 1.4) * Math.PI / 180.0;
+
+    Logger.recordOutput(
+        "ZeroedComponentPoses", new Pose3d[] {new Pose3d(), new Pose3d(), new Pose3d()});
+    Logger.recordOutput(
+        "FinalComponentPoses",
+        new Pose3d[] {
+          new Pose3d(0.281, 0.0, 0.195, new Rotation3d(0.0, intakeAngleRad, 0.0)),
+          new Pose3d(0.159 + hopperOffsetX, 0.0, 0.395, new Rotation3d()),
+          new Pose3d(-0.283, 0.0, 0.485, new Rotation3d(0.0, hoodAngleRad, 0.0))
+        });
+  }
+
+  /** Called each simulation period to log physics ground truth for AdvantageScope. */
+  public void updateSimulation() {
+    if (driveSimulation == null) return;
+    Logger.recordOutput("MapleSimRobotPose", driveSimulation.getSimulatedDriveTrainPose());
+    Logger.recordOutput(
+        "MapleSimFuelPositions", SimulatedArena.getInstance().getGamePiecesArrayByType("Fuel"));
+  }
+
   private void configureButtonBindings() {
     // Default command, normal field-relative drive
     drive.setDefaultCommand(
@@ -153,13 +240,30 @@ public class RobotContainer {
             () -> -controller.getLeftX(),
             () -> -controller.getRightX()));
 
-    // Shoot: aim at hub/pass zone and spin up shooter while R2 is held
-    // XY translation remains active; heading is locked to target; X-locks when stick is released
+    // Intake controls
+    // Cross: deploy arm and start roller
+    controller.cross().onTrue(Commands.runOnce(intake::deploy, intake));
+    // Circle: stop roller, keep arm deployed
+    controller.circle().onTrue(Commands.runOnce(intake::stopRoller, intake));
+    // Triangle: stop roller and retract arm to stowed
+    controller.triangle().onTrue(Commands.runOnce(intake::retract, intake));
+    // Square: move arm to partial stow position
+    controller.square().onTrue(Commands.runOnce(intake::partialStow, intake));
+
+    // Shoot: autoaim to hub, spin up shooter, run feeder while R1 is held
+    // XY translation remains active via left joystick; heading locks to hub
     controller
-        .R2()
+        .R1()
         .whileTrue(
             new ShootCommand(
-                drive, shooter, hood, () -> -controller.getLeftY(), () -> -controller.getLeftX()));
+                drive,
+                shooter,
+                hood,
+                feeder,
+                rollerFloor,
+                intake,
+                () -> -controller.getLeftY(),
+                () -> -controller.getLeftX()));
 
     // Reset gyro to 0 degrees when options button is pressed
     controller
@@ -171,6 +275,18 @@ public class RobotContainer {
                             new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
                     drive)
                 .ignoringDisable(true));
+  }
+
+  /**
+   * Camera transforms in left, right, front, back order — matches the VisionIO constructor order.
+   */
+  private static Transform3d[] cameraTransforms() {
+    return new Transform3d[] {
+      VisionConstants.ROBOT_TO_LIMELIGHT_LEFT,
+      VisionConstants.ROBOT_TO_LIMELIGHT_RIGHT,
+      VisionConstants.ROBOT_TO_LIMELIGHT_FRONT,
+      VisionConstants.ROBOT_TO_LIMELIGHT_BACK
+    };
   }
 
   /** Returns the autonomous command selected on the dashboard. */

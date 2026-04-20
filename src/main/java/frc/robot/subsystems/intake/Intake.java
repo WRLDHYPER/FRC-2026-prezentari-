@@ -1,7 +1,7 @@
 package frc.robot.subsystems.intake;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.Constants.IntakeConstants;
+import frc.robot.IntakeConstants;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 
@@ -9,14 +9,20 @@ import org.littletonrobotics.junction.Logger;
 public class Intake extends SubsystemBase {
 
   public enum IntakeState {
-    /** Pivot at stowed position, roller stopped. */
+    /** Pivot at stowed position (0.33 rot), roller stopped. */
     STOWED,
     /** Pivot moving toward deployed position, roller stopped. */
     DEPLOYING,
-    /** Pivot at deployed position, roller running to intake game pieces. */
+    /** Pivot at deployed position (0.0 rot), roller running to intake game pieces. */
     INTAKING,
+    /** Pivot at deployed position (0.0 rot), roller stopped. */
+    DEPLOYED_IDLE,
     /** Pivot moving back to stowed position, roller stopped. */
-    RETRACTING
+    RETRACTING,
+    /** Pivot moving to partial stow position (0.16 rot), roller stopped. */
+    PARTIAL_STOWING,
+    /** Pivot at partial stow position (0.16 rot), roller stopped. */
+    PARTIAL_STOWED
   }
 
   private final IntakeIO io;
@@ -51,6 +57,11 @@ public class Intake extends SubsystemBase {
         io.setRollerVoltage(IntakeConstants.ROLLER_INTAKE_VOLTS);
         break;
 
+      case DEPLOYED_IDLE:
+        io.setPivotPosition(IntakeConstants.PIVOT_DEPLOYED_ROTATIONS);
+        io.setRollerVoltage(0.0);
+        break;
+
       case RETRACTING:
         io.setPivotPosition(IntakeConstants.PIVOT_STOWED_ROTATIONS);
         io.setRollerVoltage(0.0);
@@ -58,21 +69,60 @@ public class Intake extends SubsystemBase {
           state = IntakeState.STOWED;
         }
         break;
+
+      case PARTIAL_STOWING:
+        io.setPivotPosition(IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS);
+        io.setRollerVoltage(0.0);
+        if (isPivotNear(IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS)) {
+          state = IntakeState.PARTIAL_STOWED;
+        }
+        break;
+
+      case PARTIAL_STOWED:
+        io.setPivotPosition(IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS);
+        io.setRollerVoltage(0.0);
+        break;
     }
   }
 
-  /** Start deploying the intake. No-op if already deployed or deploying. */
+  /**
+   * Start deploying the intake and run the roller. If already deployed idle, immediately resumes
+   * the roller without re-deploying.
+   */
   public void deploy() {
-    if (state == IntakeState.STOWED) {
+    if (state == IntakeState.STOWED
+        || state == IntakeState.PARTIAL_STOWED
+        || state == IntakeState.PARTIAL_STOWING) {
       state = IntakeState.DEPLOYING;
+    } else if (state == IntakeState.DEPLOYED_IDLE) {
+      state = IntakeState.INTAKING;
     }
   }
 
-  /** Retract the intake to stowed position. */
-  public void retract() {
+  /**
+   * Stop the roller while keeping the pivot at the deployed position. No-op if already stowed or
+   * retracting.
+   */
+  public void stopRoller() {
     if (state == IntakeState.DEPLOYING || state == IntakeState.INTAKING) {
+      state = IntakeState.DEPLOYED_IDLE;
+    }
+  }
+
+  /** Retract the intake to fully stowed position. */
+  public void retract() {
+    if (state == IntakeState.DEPLOYING
+        || state == IntakeState.INTAKING
+        || state == IntakeState.DEPLOYED_IDLE
+        || state == IntakeState.PARTIAL_STOWING
+        || state == IntakeState.PARTIAL_STOWED) {
       state = IntakeState.RETRACTING;
     }
+  }
+
+  /** Move the intake to the partial stow position (0.16 rot). Stops the roller. */
+  public void partialStow() {
+    state = IntakeState.PARTIAL_STOWING;
   }
 
   /** Run the roller in reverse to eject a game piece. Does not change pivot state. */
@@ -82,6 +132,13 @@ public class Intake extends SubsystemBase {
 
   public IntakeState getState() {
     return state;
+  }
+
+  /**
+   * Returns true when the intake arm is fully deployed and stable (camera mounted here is usable).
+   */
+  public boolean isDeployed() {
+    return state == IntakeState.INTAKING || state == IntakeState.DEPLOYED_IDLE;
   }
 
   @AutoLogOutput(key = "Intake/PivotPositionRotations")

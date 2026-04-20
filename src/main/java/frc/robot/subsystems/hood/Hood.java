@@ -1,7 +1,7 @@
 package frc.robot.subsystems.hood;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.Constants.HoodConstants;
+import frc.robot.HoodConstants;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 
@@ -28,9 +28,14 @@ public class Hood extends SubsystemBase {
     io.setPosition(rotations);
   }
 
-  /** Stop the hood motor. */
+  /** Stop the hood motor (holds position via brake mode). */
   public void stop() {
     io.setVoltage(0.0);
+  }
+
+  /** Return the hood to the home position (0 rotations) to protect from damage. */
+  public void retract() {
+    setAngle(0.0);
   }
 
   @AutoLogOutput(key = "Hood/PositionRotations")

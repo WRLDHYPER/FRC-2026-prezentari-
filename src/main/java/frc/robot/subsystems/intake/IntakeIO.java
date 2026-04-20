@@ -19,6 +19,9 @@ public interface IntakeIO {
     public double rollerVelocityRotPerSec = 0.0;
     public double rollerAppliedVolts = 0.0;
     public double rollerCurrentAmps = 0.0;
+
+    // Game pieces held by the intake (simulation only; always 0 on real robot)
+    public int gamePieceCount = 0;
   }
 
   /** Updates the set of loggable inputs. */

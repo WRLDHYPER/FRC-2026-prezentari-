@@ -12,17 +12,21 @@ import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.Constants;
-import frc.robot.Constants.ShootConstants;
+import frc.robot.ShootConstants;
 import frc.robot.subsystems.drive.Drive;
+import frc.robot.subsystems.feeder.Feeder;
 import frc.robot.subsystems.hood.Hood;
+import frc.robot.subsystems.intake.Intake;
+import frc.robot.subsystems.rollerfloor.RollerFloor;
 import frc.robot.subsystems.shooter.Shooter;
 import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.Logger;
 
 /**
  * Aims the robot at the correct target (hub or pass zone) based on field position, interpolates
- * shooter voltage and hood angle from distance LUTs, and drives field-relative while locking
- * heading. X-locks the drivetrain when no joystick input is present.
+ * shooter voltage and hood angle from distance LUTs, then feeds fuel once the heading is locked and
+ * the shooter is at speed. Gradually retracts the intake to push remaining fuel into the feeder
+ * while shooting. On release, redeploys the intake and leaves the shooter idling.
  */
 public class ShootCommand extends Command {
 
@@ -37,6 +41,9 @@ public class ShootCommand extends Command {
   private final Drive drive;
   private final Shooter shooter;
   private final Hood hood;
+  private final Feeder feeder;
+  private final RollerFloor rollerFloor;
+  private final Intake intake;
   private final DoubleSupplier xSupplier;
   private final DoubleSupplier ySupplier;
 
@@ -50,34 +57,56 @@ public class ShootCommand extends Command {
               ShootConstants.HEADING_MAX_ACCEL_RAD_PER_S2));
 
   private TargetType targetType = TargetType.HUB;
+  // Current target heading — stored as field so isReadyToFire() can read it without recalculating
+  private Rotation2d currentTargetHeading = Rotation2d.kZero;
+  // True after the intake has been commanded to partial-stow for this run (one-shot)
+  private boolean hasPartialStowed = false;
 
   /**
-   * Aims and shoots with no manual translation. Heading locks to target, drivetrain X-locks when
-   * aligned.
+   * Aims and shoots with no manual translation. Heading locks to target and robot holds position
+   * while aiming.
    */
-  public ShootCommand(Drive drive, Shooter shooter, Hood hood) {
-    this(drive, shooter, hood, () -> 0.0, () -> 0.0);
+  public ShootCommand(
+      Drive drive,
+      Shooter shooter,
+      Hood hood,
+      Feeder feeder,
+      RollerFloor rollerFloor,
+      Intake intake) {
+    this(drive, shooter, hood, feeder, rollerFloor, intake, () -> 0.0, () -> 0.0);
   }
 
   /**
-   * Aims and shoots while allowing XY joystick translation. Heading is locked to the target;
-   * drivetrain X-locks only when joystick input is below the deadband.
+   * Aims and shoots while allowing XY joystick translation. Heading is locked to the target; feeder
+   * and roller floor only run once heading and shooter speed are both ready.
    */
   public ShootCommand(
-      Drive drive, Shooter shooter, Hood hood, DoubleSupplier xSupplier, DoubleSupplier ySupplier) {
+      Drive drive,
+      Shooter shooter,
+      Hood hood,
+      Feeder feeder,
+      RollerFloor rollerFloor,
+      Intake intake,
+      DoubleSupplier xSupplier,
+      DoubleSupplier ySupplier) {
     this.drive = drive;
     this.shooter = shooter;
     this.hood = hood;
+    this.feeder = feeder;
+    this.rollerFloor = rollerFloor;
+    this.intake = intake;
     this.xSupplier = xSupplier;
     this.ySupplier = ySupplier;
     headingController.enableContinuousInput(-Math.PI, Math.PI);
-    addRequirements(drive, shooter, hood);
+    addRequirements(drive, shooter, hood, feeder, rollerFloor, intake);
   }
 
   @Override
   public void initialize() {
     headingController.reset(drive.getRotation().getRadians());
     updateTargetType();
+    hasPartialStowed = false;
+    // Pre-seed shooter/hood so they start spinning before the first execute tick
     applyShooterState();
   }
 
@@ -92,24 +121,52 @@ public class ShootCommand extends Command {
     double dy = target.getY() - pose.getY();
     double distance = Math.hypot(dx, dy);
 
-    Rotation2d targetHeading =
+    currentTargetHeading =
         new Rotation2d(dx, dy)
             .plus(Rotation2d.fromRadians(ShootConstants.SHOOTER_HEADING_OFFSET_RADIANS));
 
-    // Set shooter and hood from LUT based on current distance
+    // Always spin up shooter and position hood
     shooter.runVolts(ShootConstants.SHOOT_VOLTAGE_LUT.get(distance));
     hood.setAngle(ShootConstants.HOOD_ANGLE_LUT.get(distance));
 
+    // Only feed once heading is locked and shooter is at speed
+    boolean ready = isReadyToFire();
+    shooter.setSimFiringEnabled(ready);
+    if (ready) {
+      rollerFloor.runForward();
+      feeder.runForward();
+      // Partially stow intake (once) to push remaining fuel toward the feeder
+      if (!hasPartialStowed) {
+        intake.partialStow();
+        hasPartialStowed = true;
+      }
+    } else {
+      rollerFloor.stop();
+      feeder.stop();
+    }
+
     Logger.recordOutput("ShootCommand/TargetType", targetType.toString());
     Logger.recordOutput("ShootCommand/DistanceMeters", distance);
-    Logger.recordOutput("ShootCommand/TargetHeadingDeg", targetHeading.getDegrees());
+    Logger.recordOutput("ShootCommand/TargetHeadingDeg", currentTargetHeading.getDegrees());
+    Logger.recordOutput("ShootCommand/ReadyToFire", ready);
 
     double rawX = xSupplier.getAsDouble();
     double rawY = ySupplier.getAsDouble();
 
+    boolean isFlipped =
+        DriverStation.getAlliance().isPresent()
+            && DriverStation.getAlliance().get() == Alliance.Red;
+
+    double omega =
+        headingController.calculate(
+            drive.getRotation().getRadians(), currentTargetHeading.getRadians());
+
     if (Math.hypot(rawX, rawY) < DEADBAND) {
-      // No input, hold position with X-lock
-      drive.stopWithX();
+      // No translation input — aim in place with heading PID, zero XY velocity
+      drive.runVelocity(
+          ChassisSpeeds.fromFieldRelativeSpeeds(
+              new ChassisSpeeds(0, 0, omega),
+              isFlipped ? drive.getRotation().plus(new Rotation2d(Math.PI)) : drive.getRotation()));
     } else {
       // XY translation with heading locked to target
       double linearMagnitude = MathUtil.applyDeadband(Math.hypot(rawX, rawY), DEADBAND);
@@ -120,13 +177,6 @@ public class ShootCommand extends Command {
           new Pose2d(Translation2d.kZero, linearDirection)
               .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
               .getTranslation();
-
-      double omega =
-          headingController.calculate(drive.getRotation().getRadians(), targetHeading.getRadians());
-
-      boolean isFlipped =
-          DriverStation.getAlliance().isPresent()
-              && DriverStation.getAlliance().get() == Alliance.Red;
 
       drive.runVelocity(
           ChassisSpeeds.fromFieldRelativeSpeeds(
@@ -140,14 +190,35 @@ public class ShootCommand extends Command {
 
   @Override
   public void end(boolean interrupted) {
-    shooter.stop();
-    hood.stop();
+    // Disable sim firing before anything else so no stray shots fire during cleanup
+    shooter.setSimFiringEnabled(false);
+    // Leave the shooter spinning slowly so it spins up faster on the next shot
+    shooter.runVolts(ShootConstants.SHOOTER_IDLE_VOLTS);
+    hood.retract();
+    feeder.stop();
+    rollerFloor.stop();
     drive.stop();
+    // Redeploy the intake and resume intaking
+    intake.deploy();
   }
 
   @Override
   public boolean isFinished() {
     return false;
+  }
+
+  /**
+   * True when both the heading error and shooter speed meet the readiness thresholds. Feeder and
+   * roller floor are only activated in this state.
+   */
+  private boolean isReadyToFire() {
+    double headingError =
+        Math.abs(
+            MathUtil.angleModulus(
+                drive.getRotation().getRadians() - currentTargetHeading.getRadians()));
+    boolean headingOk = headingError < ShootConstants.HEADING_TOLERANCE_RADIANS;
+    boolean shooterOk = shooter.getVelocity() >= ShootConstants.SHOOTER_READY_MIN_RPS;
+    return headingOk && shooterOk;
   }
 
   private void updateTargetType() {

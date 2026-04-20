@@ -1,7 +1,11 @@
 package frc.robot.util;
 
+import static edu.wpi.first.units.Units.Seconds;
+
 import com.ctre.phoenix6.StatusCode;
+import edu.wpi.first.wpilibj.Timer;
 import java.util.function.Supplier;
+import org.ironmaple.simulation.SimulatedArena;
 
 public class PhoenixUtil {
   /** Attempts to run the command until no error is produced. */
@@ -10,5 +14,17 @@ public class PhoenixUtil {
       var error = command.get();
       if (error.isOK()) break;
     }
+  }
+
+  /**
+   * Returns per-sub-tick FPGA timestamps for the current simulation period. Provides 5 timestamps
+   * per 20 ms period matching maple-sim's default sub-tick count.
+   */
+  public static double[] getSimulationOdometryTimeStamps() {
+    final double[] ts = new double[SimulatedArena.getSimulationSubTicksIn1Period()];
+    for (int i = 0; i < ts.length; i++) {
+      ts[i] = Timer.getFPGATimestamp() - 0.02 + i * SimulatedArena.getSimulationDt().in(Seconds);
+    }
+    return ts;
   }
 }

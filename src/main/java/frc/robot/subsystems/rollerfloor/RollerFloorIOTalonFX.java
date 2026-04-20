@@ -13,7 +13,8 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
 import frc.robot.Constants;
-import frc.robot.Constants.RollerFloorConstants;
+import frc.robot.DeviceConstants;
+import frc.robot.RollerFloorConstants;
 
 /** RollerFloor IO implementation for a single Kraken X60 TalonFX on the CANivore bus. */
 public class RollerFloorIOTalonFX implements RollerFloorIO {
@@ -28,7 +29,7 @@ public class RollerFloorIOTalonFX implements RollerFloorIO {
   private final Debouncer connectedDebounce = new Debouncer(0.5, Debouncer.DebounceType.kFalling);
 
   public RollerFloorIOTalonFX() {
-    motor = new TalonFX(RollerFloorConstants.MOTOR_ID, Constants.CANIVORE_BUS);
+    motor = new TalonFX(DeviceConstants.RollerFloor.MOTOR_ID, Constants.CANIVORE_BUS);
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     config.MotorOutput.NeutralMode = NeutralModeValue.Coast;

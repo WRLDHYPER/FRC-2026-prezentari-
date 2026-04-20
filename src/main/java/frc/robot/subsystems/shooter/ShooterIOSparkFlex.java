@@ -8,7 +8,8 @@ import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import edu.wpi.first.math.filter.Debouncer;
-import frc.robot.Constants.ShooterConstants;
+import frc.robot.DeviceConstants;
+import frc.robot.ShooterConstants;
 
 /**
  * Shooter IO implementation for four NEO Vortex SparkFlex controllers on a single drum shaft.
@@ -25,11 +26,15 @@ public class ShooterIOSparkFlex implements ShooterIO {
 
   private final Debouncer connectedDebounce = new Debouncer(0.5, Debouncer.DebounceType.kFalling);
 
+  @SuppressWarnings("deprecation")
   public ShooterIOSparkFlex() {
-    leftLeader = new SparkFlex(ShooterConstants.LEFT_LEADER_MOTOR_ID, MotorType.kBrushless);
-    leftFollower = new SparkFlex(ShooterConstants.LEFT_FOLLOWER_MOTOR_ID, MotorType.kBrushless);
-    rightLeader = new SparkFlex(ShooterConstants.RIGHT_LEADER_MOTOR_ID, MotorType.kBrushless);
-    rightFollower = new SparkFlex(ShooterConstants.RIGHT_FOLLOWER_MOTOR_ID, MotorType.kBrushless);
+    leftLeader = new SparkFlex(DeviceConstants.Shooter.LEFT_LEADER_MOTOR_ID, MotorType.kBrushless);
+    leftFollower =
+        new SparkFlex(DeviceConstants.Shooter.LEFT_FOLLOWER_MOTOR_ID, MotorType.kBrushless);
+    rightLeader =
+        new SparkFlex(DeviceConstants.Shooter.RIGHT_LEADER_MOTOR_ID, MotorType.kBrushless);
+    rightFollower =
+        new SparkFlex(DeviceConstants.Shooter.RIGHT_FOLLOWER_MOTOR_ID, MotorType.kBrushless);
 
     SparkFlexConfig leaderConfig = new SparkFlexConfig();
     leaderConfig.idleMode(IdleMode.kCoast);

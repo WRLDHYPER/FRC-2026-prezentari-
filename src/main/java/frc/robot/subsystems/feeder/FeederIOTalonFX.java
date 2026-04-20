@@ -15,7 +15,8 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
 import frc.robot.Constants;
-import frc.robot.Constants.FeederConstants;
+import frc.robot.DeviceConstants;
+import frc.robot.FeederConstants;
 
 public class FeederIOTalonFX implements FeederIO {
   private final TalonFX leadMotor;
@@ -34,8 +35,8 @@ public class FeederIOTalonFX implements FeederIO {
       new Debouncer(0.5, Debouncer.DebounceType.kFalling);
 
   public FeederIOTalonFX() {
-    leadMotor = new TalonFX(FeederConstants.LEAD_MOTOR_ID, Constants.RIO_BUS);
-    followerMotor = new TalonFX(FeederConstants.FOLLOWER_MOTOR_ID, Constants.RIO_BUS);
+    leadMotor = new TalonFX(DeviceConstants.Feeder.LEAD_MOTOR_ID, Constants.RIO_BUS);
+    followerMotor = new TalonFX(DeviceConstants.Feeder.FOLLOWER_MOTOR_ID, Constants.RIO_BUS);
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
@@ -47,7 +48,7 @@ public class FeederIOTalonFX implements FeederIO {
 
     // Follower mirrors lead in the same direction; set once in constructor
     followerMotor.setControl(
-        new Follower(FeederConstants.LEAD_MOTOR_ID, MotorAlignmentValue.Aligned));
+        new Follower(DeviceConstants.Feeder.LEAD_MOTOR_ID, MotorAlignmentValue.Aligned));
 
     leadVelocity = leadMotor.getVelocity();
     leadAppliedVolts = leadMotor.getMotorVoltage();

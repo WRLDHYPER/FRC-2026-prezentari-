@@ -1,5 +1,6 @@
 package frc.robot.subsystems.vision;
 
+import edu.wpi.first.math.geometry.Pose3d;
 import org.littletonrobotics.junction.AutoLog;
 
 /** IO abstraction for a single vision camera (Limelight). One instance per camera. */
@@ -17,6 +18,8 @@ public interface VisionIO {
     // FPGA timestamp at which the frame was captured (getFPGATimestamp - latency)
     public double captureTimestamp = 0.0;
     public double tagAmbiguity = 0.0;
+    // 3D field-frame poses of each currently visible AprilTag (for visualization)
+    public Pose3d[] visibleTagPoses = new Pose3d[0];
   }
 
   /** Updates the set of loggable inputs. */

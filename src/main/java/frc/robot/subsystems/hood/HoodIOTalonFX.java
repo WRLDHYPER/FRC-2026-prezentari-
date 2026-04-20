@@ -16,12 +16,10 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
 import frc.robot.Constants;
-import frc.robot.Constants.HoodConstants;
+import frc.robot.DeviceConstants;
+import frc.robot.HoodConstants;
 
-/**
- * Hood IO implementation for a TalonFX motor with built-in encoder feedback. Gear train: 2:1
- * motor->shaft, then 10T pinion->163T sector gear = 32.6:1 total.
- */
+/** Hood IO implementation for a TalonFX motor with built-in encoder feedback. Gear train: 3:1. */
 public class HoodIOTalonFX implements HoodIO {
   private final TalonFX motor;
 
@@ -36,11 +34,11 @@ public class HoodIOTalonFX implements HoodIO {
   private final Debouncer connectedDebounce = new Debouncer(0.5, Debouncer.DebounceType.kFalling);
 
   public HoodIOTalonFX() {
-    motor = new TalonFX(HoodConstants.MOTOR_ID, Constants.RIO_BUS);
+    motor = new TalonFX(DeviceConstants.Hood.MOTOR_ID, Constants.RIO_BUS);
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
-    // Use internal rotor encoder; apply full 32.6:1 reduction so position reads in hood rotations
+    // Use internal rotor encoder; apply 3:1 reduction so position reads in hood mechanism rotations
     config.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.RotorSensor;
     config.Feedback.SensorToMechanismRatio = HoodConstants.TOTAL_GEAR_RATIO;
     config.Slot0.kP = HoodConstants.KP;

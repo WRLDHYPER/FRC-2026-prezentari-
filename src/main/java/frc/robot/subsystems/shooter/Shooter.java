@@ -29,6 +29,15 @@ public class Shooter extends SubsystemBase {
     io.setVoltage(0.0);
   }
 
+  /**
+   * Enable or disable projectile firing in simulation. Call with {@code true} only when the robot
+   * is aimed and the feeder is actively running; call with {@code false} at all other times so the
+   * sim does not launch fuel prematurely or while idling between shots.
+   */
+  public void setSimFiringEnabled(boolean enabled) {
+    io.setFiringEnabled(enabled);
+  }
+
   @AutoLogOutput(key = "Shooter/VelocityRotPerSec")
   public double getVelocity() {
     return inputs.velocityRotPerSec;

@@ -5,7 +5,7 @@ import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import frc.robot.Constants.HoodConstants;
+import frc.robot.HoodConstants;
 
 /** Physics sim implementation of Hood IO. */
 public class HoodIOSim implements HoodIO {
@@ -21,7 +21,7 @@ public class HoodIOSim implements HoodIO {
     sim =
         new DCMotorSim(
             LinearSystemId.createDCMotorSystem(GEARBOX, MOI_KG_M2, HoodConstants.TOTAL_GEAR_RATIO),
-            GEARBOX);
+            GEARBOX); // TOTAL_GEAR_RATIO = 3.0
   }
 
   @Override

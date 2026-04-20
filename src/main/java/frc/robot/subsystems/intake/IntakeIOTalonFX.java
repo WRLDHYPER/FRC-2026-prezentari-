@@ -19,7 +19,8 @@ import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
 import frc.robot.Constants;
-import frc.robot.Constants.IntakeConstants;
+import frc.robot.DeviceConstants;
+import frc.robot.IntakeConstants;
 
 /**
  * Intake IO implementation for a TalonFX pivot motor with FusedCANcoder feedback and a TalonFX
@@ -58,9 +59,9 @@ public class IntakeIOTalonFX implements IntakeIO {
       new Debouncer(0.5, Debouncer.DebounceType.kFalling);
 
   public IntakeIOTalonFX() {
-    pivotMotor = new TalonFX(IntakeConstants.PIVOT_MOTOR_ID, Constants.CANIVORE_BUS);
-    rollerMotor = new TalonFX(IntakeConstants.ROLLER_MOTOR_ID, Constants.RIO_BUS);
-    pivotEncoder = new CANcoder(IntakeConstants.PIVOT_CANCODER_ID, Constants.CANIVORE_BUS);
+    pivotMotor = new TalonFX(DeviceConstants.Intake.PIVOT_MOTOR_ID, Constants.CANIVORE_BUS);
+    rollerMotor = new TalonFX(DeviceConstants.Intake.ROLLER_MOTOR_ID, Constants.RIO_BUS);
+    pivotEncoder = new CANcoder(DeviceConstants.Intake.PIVOT_CANCODER_ID, Constants.CANIVORE_BUS);
 
     // Configure CANcoder
     CANcoderConfiguration encoderConfig = new CANcoderConfiguration();
@@ -71,7 +72,7 @@ public class IntakeIOTalonFX implements IntakeIO {
     // Configure pivot motor with FusedCANcoder feedback
     TalonFXConfiguration pivotConfig = new TalonFXConfiguration();
     pivotConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
-    pivotConfig.Feedback.FeedbackRemoteSensorID = IntakeConstants.PIVOT_CANCODER_ID;
+    pivotConfig.Feedback.FeedbackRemoteSensorID = DeviceConstants.Intake.PIVOT_CANCODER_ID;
     pivotConfig.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder;
     // Motor -> CANcoder: 37.5:1; CANcoder -> pivot axle: 2:1
     // After both ratios: TalonFX reports position in pivot-axle rotations

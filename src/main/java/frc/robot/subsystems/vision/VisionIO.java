@@ -18,6 +18,7 @@ public interface VisionIO {
     // FPGA timestamp at which the frame was captured (getFPGATimestamp - latency)
     public double captureTimestamp = 0.0;
     public double tagAmbiguity = 0.0;
+    public double avgTagDistance = 0.0; // meters, average distance to visible tags
     // 3D field-frame poses of each currently visible AprilTag (for visualization)
     public Pose3d[] visibleTagPoses = new Pose3d[0];
   }

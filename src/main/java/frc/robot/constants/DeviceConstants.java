@@ -23,9 +23,7 @@ public final class DeviceConstants {
   }
 
   public static final class Shooter {
-    public static final int LEFT_LEADER_MOTOR_ID = 0; // TODO: assign real ID
-    public static final int LEFT_FOLLOWER_MOTOR_ID = 0; // TODO: assign real ID
-    public static final int RIGHT_LEADER_MOTOR_ID = 0; // TODO: assign real ID
-    public static final int RIGHT_FOLLOWER_MOTOR_ID = 0; // TODO: assign real ID
+    public static final int LEADER_MOTOR_ID = 53; // RoboRIO (leader)
+    public static final int FOLLOWER_MOTOR_ID = 54; // RoboRIO (follows leader, same direction)
   }
 }

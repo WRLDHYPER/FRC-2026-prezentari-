@@ -7,6 +7,7 @@ import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.units.measure.AngularVelocity;
@@ -32,6 +33,7 @@ public class RollerFloorIOTalonFX implements RollerFloorIO {
     motor = new TalonFX(DeviceConstants.RollerFloor.MOTOR_ID, Constants.CANIVORE_BUS);
 
     TalonFXConfiguration config = new TalonFXConfiguration();
+    config.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
     config.MotorOutput.NeutralMode = NeutralModeValue.Coast;
     // 1:3 reduction: 3 motor rotations per 1 output rotation
     config.Feedback.SensorToMechanismRatio = RollerFloorConstants.GEAR_RATIO;

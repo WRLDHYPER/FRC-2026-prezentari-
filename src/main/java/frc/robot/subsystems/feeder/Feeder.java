@@ -25,11 +25,6 @@ public class Feeder extends SubsystemBase {
     io.setVoltage(FeederConstants.FORWARD_VOLTS);
   }
 
-  /** Run the feeder in reverse at the configured voltage. */
-  public void runReverse() {
-    io.setVoltage(FeederConstants.REVERSE_VOLTS);
-  }
-
   /** Stop the feeder. */
   public void stop() {
     io.setVoltage(0.0);

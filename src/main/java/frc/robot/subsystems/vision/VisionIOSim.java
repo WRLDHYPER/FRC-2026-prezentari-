@@ -104,6 +104,7 @@ public class VisionIOSim implements VisionIO {
     if (visible.isEmpty()) {
       inputs.hasTarget = false;
       inputs.tagCount = 0;
+      inputs.avgTagDistance = 0.0;
       inputs.visibleTagPoses = new Pose3d[0];
       return;
     }
@@ -128,6 +129,7 @@ public class VisionIOSim implements VisionIO {
         estimatedRobotPose.getRotation().toRotation2d().getDegrees()
             + random.nextGaussian() * HEADING_NOISE_DEG;
     inputs.tagCount = visible.size();
+    inputs.avgTagDistance = avgDist;
     inputs.tagAmbiguity = 0.0; // unambiguous in sim
     inputs.latencySeconds = LATENCY_SECONDS;
     inputs.captureTimestamp = Timer.getFPGATimestamp() - LATENCY_SECONDS;

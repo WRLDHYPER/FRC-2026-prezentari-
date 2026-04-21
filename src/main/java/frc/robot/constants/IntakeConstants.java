@@ -34,8 +34,8 @@ public final class IntakeConstants {
   public static final double MOTION_MAGIC_ACCELERATION = 8.0; // TODO: tune
 
   // Voltage commands
-  public static final double ROLLER_INTAKE_VOLTS = 6.0; // TODO: tune
-  public static final double ROLLER_EJECT_VOLTS = -4.0; // TODO: tune
+  public static final double ROLLER_INTAKE_VOLTS = 12.0;
+  public static final double ROLLER_EJECT_VOLTS = -4.0;
 
   // Current limits
   public static final double PIVOT_STATOR_CURRENT_LIMIT_AMPS = 40.0;

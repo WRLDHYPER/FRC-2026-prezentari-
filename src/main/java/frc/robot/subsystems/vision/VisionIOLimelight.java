@@ -76,9 +76,12 @@ public class VisionIOLimelight implements VisionIO {
       inputs.captureTimestamp = Timer.getFPGATimestamp() - inputs.latencySeconds;
 
       // Extended botpose_wpiblue array (firmware 2025+):
-      // index 7 = tagCount, index 10 = avg ambiguity
+      // index 7 = tagCount, index 9 = avgDist, index 10 = avg ambiguity
       if (botpose.length >= 8) {
         inputs.tagCount = (int) botpose[7];
+      }
+      if (botpose.length >= 10) {
+        inputs.avgTagDistance = botpose[9];
       }
       if (botpose.length >= 11) {
         inputs.tagAmbiguity = botpose[10];
@@ -86,6 +89,7 @@ public class VisionIOLimelight implements VisionIO {
     } else {
       inputs.tagCount = 0;
       inputs.tagAmbiguity = 0.0;
+      inputs.avgTagDistance = 0.0;
       inputs.captureTimestamp = Timer.getFPGATimestamp();
     }
 

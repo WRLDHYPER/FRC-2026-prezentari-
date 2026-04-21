@@ -13,17 +13,28 @@ public final class VisionConstants {
   };
 
   // Pose estimation filter thresholds
-  public static final double MAX_AMBIGUITY = 0.3;
   public static final int MIN_TAG_COUNT = 1;
   public static final double MAX_POSE_DISTANCE_METERS = 5.0;
+  // Tighter single-tag ambiguity threshold — single-tag solves are more sensitive to bad geometry.
+  public static final double MAX_SINGLE_TAG_AMBIGUITY = 0.15; // was 0.3
 
-  // Standard deviations [x_m, y_m, theta_rad] passed to pose estimator
-  // Single-tag: trust XY less, don't trust heading at all
-  public static final double SINGLE_TAG_XY_STD_DEV = 0.9; // TODO: tune
-  public static final double SINGLE_TAG_THETA_STD_DEV = 9999.0; // ignore heading
-  // Multi-tag: trust more
-  public static final double MULTI_TAG_XY_STD_DEV = 0.3; // TODO: tune
-  public static final double MULTI_TAG_THETA_STD_DEV = 0.5; // TODO: tune
+  // Distance-scaled noise model (6328 Mechanical Advantage formula):
+  //   xyStdDev = COEFFICIENT * (avgTagDistance² / tagCount)
+  // This quadratically grows uncertainty with range, matching how pixel noise → position error
+  // scales with distance. More tags reduce uncertainty proportionally.
+  //
+  // Multi-tag examples (COEFFICIENT = 0.005):
+  //   3m / 4 tags → 0.011m   (close, very trusted)
+  //   7m / 2 tags → 0.123m   (max detection range, appropriately skeptical)
+  //  14.7m/ 2 tags → 0.540m  (observed field scenario, was incorrectly flat 0.3m)
+  public static final double MULTI_TAG_XY_STD_DEV_COEFFICIENT = 0.005; // TODO: tune on real robot
+  // Single-tag: higher coefficient — noisier and more ambiguous solve.
+  public static final double SINGLE_TAG_XY_STD_DEV_COEFFICIENT = 0.025; // TODO: tune on real robot
+  // Never trust vision for heading — Pigeon 2 gyro is far more accurate.
+  public static final double VISION_THETA_STD_DEV = 9999.0;
+  // Clamp avgTagDistance before applying formula to prevent absurd values.
+  // Matches MAX_DETECTION_DISTANCE_METERS so real and sim behavior are consistent.
+  public static final double MAX_TAG_DISTANCE_FOR_STD_DEV = 7.0; // meters
 
   // Simulation: FOV and max detection range.
   // LL3A spec: 68.8° H × 49.7° V. LL3 is slightly wider but close enough for sim.

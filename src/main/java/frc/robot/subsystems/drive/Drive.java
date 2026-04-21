@@ -25,6 +25,9 @@ import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.networktables.NetworkTableInstance;
+import edu.wpi.first.networktables.StructArrayPublisher;
+import edu.wpi.first.networktables.StructPublisher;
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
@@ -57,9 +60,9 @@ public class Drive extends SubsystemBase {
               Math.hypot(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY)));
 
   // PathPlanner config constants
-  private static final double ROBOT_MASS_KG = 55.0;
-  private static final double ROBOT_MOI = 6.883;
-  private static final double WHEEL_COF = 1.2;
+  private static final double ROBOT_MASS_KG = 53.0; // Measured
+  private static final double ROBOT_MOI = 5.65; // Estimated: (1/12)*53*(0.8²+0.8²) kg·m²
+  private static final double WHEEL_COF = 0.9; // Back-calculated from 77A slip current on carpet
   private static final RobotConfig PP_CONFIG =
       new RobotConfig(
           ROBOT_MASS_KG,
@@ -121,6 +124,16 @@ public class Drive extends SubsystemBase {
   private SwerveDrivePoseEstimator poseEstimator =
       new SwerveDrivePoseEstimator(kinematics, rawGyroRotation, lastModulePositions, Pose2d.kZero);
 
+  // Targeted NT4 publishers for dashboard (REAL mode only — replaces NT4Publisher overhead)
+  private final StructPublisher<Pose2d> ntPose;
+  private final StructArrayPublisher<SwerveModuleState> ntModuleStatesMeasured;
+  private final StructArrayPublisher<SwerveModuleState> ntModuleStatesSetpoints;
+  private final StructPublisher<ChassisSpeeds> ntChassisSpeedsMeasured;
+  private SwerveModuleState[] lastSetpointStates = new SwerveModuleState[] {};
+
+  @AutoLogOutput(key = "SwerveStates/SetpointsOptimized")
+  private SwerveModuleState[] setpointsOptimized = new SwerveModuleState[] {};
+
   public Drive(
       GyroIO gyroIO,
       ModuleIO flModuleIO,
@@ -162,6 +175,23 @@ public class Drive extends SubsystemBase {
           Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
         });
 
+    // Initialize targeted NT4 publishers (REAL only — SIM uses NT4Publisher via AKit)
+    if (Constants.currentMode == Mode.REAL) {
+      NetworkTableInstance nt = NetworkTableInstance.getDefault();
+      ntPose = nt.getStructTopic("Odometry/Robot", Pose2d.struct).publish();
+      ntModuleStatesMeasured =
+          nt.getStructArrayTopic("SwerveStates/Measured", SwerveModuleState.struct).publish();
+      ntModuleStatesSetpoints =
+          nt.getStructArrayTopic("SwerveStates/Setpoints", SwerveModuleState.struct).publish();
+      ntChassisSpeedsMeasured =
+          nt.getStructTopic("SwerveChassisSpeeds/Measured", ChassisSpeeds.struct).publish();
+    } else {
+      ntPose = null;
+      ntModuleStatesMeasured = null;
+      ntModuleStatesSetpoints = null;
+      ntChassisSpeedsMeasured = null;
+    }
+
     // Configure SysId
     sysId =
         new SysIdRoutine(
@@ -193,7 +223,8 @@ public class Drive extends SubsystemBase {
 
     if (DriverStation.isDisabled()) {
       Logger.recordOutput("SwerveStates/Setpoints", new SwerveModuleState[] {});
-      Logger.recordOutput("SwerveStates/SetpointsOptimized", new SwerveModuleState[] {});
+      lastSetpointStates = new SwerveModuleState[] {};
+      setpointsOptimized = new SwerveModuleState[] {};
     }
 
     // Update odometry
@@ -227,6 +258,14 @@ public class Drive extends SubsystemBase {
 
     // Update gyro alert
     gyroDisconnectedAlert.set(!gyroInputs.connected && Constants.currentMode != Mode.SIM);
+
+    // Publish targeted dashboard data (REAL mode only)
+    if (Constants.currentMode == Mode.REAL) {
+      ntPose.set(getPose());
+      ntModuleStatesMeasured.set(getModuleStates());
+      ntModuleStatesSetpoints.set(lastSetpointStates);
+      ntChassisSpeedsMeasured.set(getChassisSpeeds());
+    }
   }
 
   /**
@@ -243,14 +282,15 @@ public class Drive extends SubsystemBase {
     // Log unoptimized setpoints and setpoint speeds
     Logger.recordOutput("SwerveStates/Setpoints", setpointStates);
     Logger.recordOutput("SwerveChassisSpeeds/Setpoints", discreteSpeeds);
+    lastSetpointStates = setpointStates.clone();
 
-    // Send setpoints to modules
+    // Send setpoints to modules (mutates setpointStates in place via optimize + cosineScale)
     for (int i = 0; i < 4; i++) {
       modules[i].runSetpoint(setpointStates[i]);
     }
 
-    // Log optimized setpoints
-    Logger.recordOutput("SwerveStates/SetpointsOptimized", setpointStates);
+    // Capture optimized setpoints for @AutoLogOutput
+    setpointsOptimized = setpointStates.clone();
   }
 
   /** Runs the drive in a straight line with the specified drive output. */

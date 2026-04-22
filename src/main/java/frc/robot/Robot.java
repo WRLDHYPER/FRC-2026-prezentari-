@@ -1,5 +1,6 @@
 package frc.robot;
 
+import edu.wpi.first.wpilibj.livewindow.LiveWindow;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.constants.Constants;
@@ -41,9 +42,10 @@ public class Robot extends LoggedRobot {
     // Set up data receivers & replay source
     switch (Constants.currentMode) {
       case REAL:
-        // Running on a real robot, log to a USB stick ("/U/logs").
-        // NT4Publisher removed — Drive and Vision publish targeted dashboard data directly.
+        // Running on a real robot, log to a USB stick ("/U/logs") and publish to NT4 for
+        // live AdvantageScope monitoring.
         Logger.addDataReceiver(new WPILOGWriter());
+        Logger.addDataReceiver(new NT4Publisher());
         break;
 
       case SIM:
@@ -62,6 +64,12 @@ public class Robot extends LoggedRobot {
 
     // Start AdvantageKit logger
     Logger.start();
+
+    // Disable LiveWindow telemetry: WPILib auto-registers every TalonFX/SparkFlex/CANcoder with
+    // LiveWindow, causing SmartDashboard.updateValues() to flush large NT4 payloads each cycle
+    // (observed: 13ms spikes → loop overruns). Our targeted NT4 publishers in Drive.java are
+    // unaffected because they bypass LiveWindow entirely.
+    LiveWindow.disableAllTelemetry();
 
     // Instantiate RobotContainer to set up subsystems and button bindings
     robotContainer = new RobotContainer();

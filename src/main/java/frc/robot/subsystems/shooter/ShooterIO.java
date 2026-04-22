@@ -17,6 +17,12 @@ public interface ShooterIO {
   /** Run all four motors at the specified voltage. */
   public default void setVoltage(double volts) {}
 
+  /** Run motors at the specified velocity (rotations per second) using closed-loop PID. */
+  public default void setVelocity(double rotationsPerSecond) {}
+
+  /** Update closed-loop PID gains live (no reset, no persist). */
+  public default void setPID(double kP, double kI, double kD, double kV) {}
+
   /**
    * Enable or disable projectile firing in simulation. Only meaningful in ShooterIOSim — real and
    * replay implementations ignore this call. When disabled the shooter can spin freely but will not

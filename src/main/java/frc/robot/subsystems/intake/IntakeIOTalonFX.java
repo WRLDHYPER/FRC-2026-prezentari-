@@ -11,6 +11,7 @@ import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
+import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.SensorDirectionValue;
@@ -87,6 +88,8 @@ public class IntakeIOTalonFX implements IntakeIO {
     pivotConfig.Slot0.kS = IntakeConstants.PIVOT_KS;
     pivotConfig.Slot0.kV = IntakeConstants.PIVOT_KV;
     pivotConfig.Slot0.kA = IntakeConstants.PIVOT_KA;
+    pivotConfig.Slot0.kG = IntakeConstants.PIVOT_KG;
+    pivotConfig.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
     pivotConfig.MotionMagic.MotionMagicCruiseVelocity =
         IntakeConstants.MOTION_MAGIC_CRUISE_VELOCITY;
     pivotConfig.MotionMagic.MotionMagicAcceleration = IntakeConstants.MOTION_MAGIC_ACCELERATION;

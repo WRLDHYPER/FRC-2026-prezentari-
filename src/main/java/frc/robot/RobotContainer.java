@@ -11,7 +11,7 @@ import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.commands.DriveCommands;
-import frc.robot.commands.StaticShootCommand;
+import frc.robot.commands.ShootCommand;
 import frc.robot.constants.Constants;
 import frc.robot.constants.IntakeConstants;
 import frc.robot.constants.VisionConstants;
@@ -211,30 +211,32 @@ public class RobotContainer {
     controller.cross().onTrue(Commands.runOnce(intake::deploy, intake));
     // Triangle: stop roller and retract intake to stowed
     controller.triangle().onTrue(Commands.runOnce(intake::partialStow, intake));
-    // Circle: run roller floor
-    controller.circle().onTrue(Commands.runOnce(rollerFloor::runForward, rollerFloor));
-    // Square: stop roller floor
-    controller.square().onTrue(Commands.runOnce(rollerFloor::stop, rollerFloor));
-    // PovUp: run the feeder
-    controller.povUp().onTrue(Commands.runOnce(feeder::runForward, feeder));
-    // PovDown: stop the feeder
-    controller.povDown().onTrue(Commands.runOnce(feeder::stop, feeder));
 
-    // Shoot: autoaim to hub, spin up shooter, run feeder while R1 is held
+    controller.circle().onTrue(Commands.runOnce(feeder::runForward, feeder));
+    controller.circle().onTrue(Commands.runOnce(rollerFloor::runForward, rollerFloor));
+    controller.square().onTrue(Commands.runOnce(feeder::stop, feeder));
+    controller.square().onTrue(Commands.runOnce(rollerFloor::stop, rollerFloor));
+    // D-pad up: apply manual RPS + hood angle from dashboard ("/Shooter/Tuning/ManualRPS",
+    // "/Hood/Tuning/ManualAngle")
+    controller.povUp().onTrue(Commands.runOnce(shooter::runManualVelocity, shooter));
+    controller.povUp().onTrue(Commands.runOnce(hood::setManualAngle, hood));
+    controller.povDown().onTrue(Commands.runOnce(shooter::stop, shooter));
+    controller.povDown().onTrue(Commands.runOnce(() -> hood.setAngle(0.0), hood));
+
+    // Shoot: autoaim to hub, velocity-controlled shooter, run feeder while R1 is held
     // XY translation remains active via left joystick; heading locks to hub
-    // controller
-    //     .R1()
-    //     .whileTrue(
-    //         new ShootCommand(
-    //             drive,
-    //             shooter,
-    //             hood,
-    //             feeder,
-    //             rollerFloor,
-    //             intake,
-    //             () -> -controller.getLeftY(),
-    //             () -> -controller.getLeftX()));
-    controller.R1().whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake));
+    controller
+        .R1()
+        .whileTrue(
+            new ShootCommand(
+                drive,
+                shooter,
+                hood,
+                feeder,
+                rollerFloor,
+                intake,
+                () -> -controller.getLeftY(),
+                () -> -controller.getLeftX()));
 
     // Reset gyro to 0 degrees when options button is pressed
     controller

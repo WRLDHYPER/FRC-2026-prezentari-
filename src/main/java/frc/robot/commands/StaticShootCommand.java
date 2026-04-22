@@ -22,7 +22,7 @@ import frc.robot.subsystems.shooter.Shooter;
  */
 public class StaticShootCommand extends Command {
 
-  private static final double SHOOTER_VOLTS = 4.0;
+  private static final double SHOOTER_VOLTS = 4.5;
   private static final double FEEDER_DELAY_SECONDS = 1.0;
   private static final double INTAKE_RETRACT_SECONDS = 2.0;
 
@@ -49,7 +49,7 @@ public class StaticShootCommand extends Command {
   public void initialize() {
     timer.restart();
     feedingStarted = false;
-    // hood.setAngle(0.0);
+    hood.setAngle(0.25);
     shooter.runVolts(SHOOTER_VOLTS);
   }
 
@@ -73,6 +73,7 @@ public class StaticShootCommand extends Command {
     rollerFloor.stop();
     intake.deploy();
     timer.stop();
+    hood.setAngle(0.0);
   }
 
   @Override

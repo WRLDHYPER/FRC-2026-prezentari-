@@ -51,7 +51,7 @@ import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 
 public class Drive extends SubsystemBase {
-  static final double ODOMETRY_FREQUENCY = TunerConstants.kCANBus.isNetworkFD() ? 250.0 : 100.0;
+  static final double ODOMETRY_FREQUENCY = 100.0;
   public static final double DRIVE_BASE_RADIUS =
       Math.max(
           Math.max(
@@ -123,6 +123,14 @@ public class Drive extends SubsystemBase {
         new SwerveModulePosition(),
         new SwerveModulePosition()
       };
+  // Pre-allocated to avoid per-cycle GC pressure in the odometry update loop.
+  private final SwerveModulePosition[] odometryModulePositions =
+      new SwerveModulePosition[] {
+        new SwerveModulePosition(),
+        new SwerveModulePosition(),
+        new SwerveModulePosition(),
+        new SwerveModulePosition()
+      };
   // Tight process noise: swerve odometry drifts ~3mm per 20ms step, not the WPILib default 100mm.
   // Keeping Q small keeps the steady-state Kalman gain low, so frequent vision measurements
   // produce barely-visible corrections while still accumulating to correct slow drift over time.
@@ -140,6 +148,9 @@ public class Drive extends SubsystemBase {
   private final StructArrayPublisher<SwerveModuleState> ntModuleStatesMeasured;
   private final StructArrayPublisher<SwerveModuleState> ntModuleStatesSetpoints;
   private final StructPublisher<ChassisSpeeds> ntChassisSpeedsMeasured;
+  private final StructPublisher<ChassisSpeeds> ntChassisSpeedsSetpoints;
+  private final StructArrayPublisher<Pose2d> ntTrajectory;
+  private final StructPublisher<Pose2d> ntTrajectorySetpoint;
   private SwerveModuleState[] lastSetpointStates = new SwerveModuleState[] {};
 
   @AutoLogOutput(key = "SwerveStates/SetpointsOptimized")
@@ -172,20 +183,11 @@ public class Drive extends SubsystemBase {
         this::getChassisSpeeds,
         this::runVelocity,
         new PPHolonomicDriveController(
-            new PIDConstants(5.0, 0.0, 0.0), new PIDConstants(5.0, 0.0, 0.0)),
+            new PIDConstants(7.0, 0.0, 0.0), new PIDConstants(7.0, 0.0, 0.3)),
         PP_CONFIG,
         () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
         this);
     Pathfinding.setPathfinder(new LocalADStarAK());
-    PathPlannerLogging.setLogActivePathCallback(
-        (activePath) -> {
-          Logger.recordOutput("Odometry/Trajectory", activePath.toArray(new Pose2d[0]));
-        });
-    PathPlannerLogging.setLogTargetPoseCallback(
-        (targetPose) -> {
-          Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
-        });
-
     // Initialize targeted NT4 publishers (REAL only — SIM uses NT4Publisher via AKit)
     if (Constants.currentMode == Mode.REAL) {
       NetworkTableInstance nt = NetworkTableInstance.getDefault();
@@ -196,12 +198,32 @@ public class Drive extends SubsystemBase {
           nt.getStructArrayTopic("SwerveStates/Setpoints", SwerveModuleState.struct).publish();
       ntChassisSpeedsMeasured =
           nt.getStructTopic("SwerveChassisSpeeds/Measured", ChassisSpeeds.struct).publish();
+      ntChassisSpeedsSetpoints =
+          nt.getStructTopic("SwerveChassisSpeeds/Setpoints", ChassisSpeeds.struct).publish();
+      ntTrajectory = nt.getStructArrayTopic("Odometry/Trajectory", Pose2d.struct).publish();
+      ntTrajectorySetpoint =
+          nt.getStructTopic("Odometry/TrajectorySetpoint", Pose2d.struct).publish();
     } else {
       ntPose = null;
       ntModuleStatesMeasured = null;
       ntModuleStatesSetpoints = null;
       ntChassisSpeedsMeasured = null;
+      ntChassisSpeedsSetpoints = null;
+      ntTrajectory = null;
+      ntTrajectorySetpoint = null;
     }
+
+    PathPlannerLogging.setLogActivePathCallback(
+        (activePath) -> {
+          Pose2d[] path = activePath.toArray(new Pose2d[0]);
+          Logger.recordOutput("Odometry/Trajectory", path);
+          if (ntTrajectory != null) ntTrajectory.set(path);
+        });
+    PathPlannerLogging.setLogTargetPoseCallback(
+        (targetPose) -> {
+          Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
+          if (ntTrajectorySetpoint != null) ntTrajectorySetpoint.set(targetPose);
+        });
 
     // Configure SysId
     sysId =
@@ -242,16 +264,16 @@ public class Drive extends SubsystemBase {
     double[] sampleTimestamps = modules[0].getOdometryTimestamps();
     int sampleCount = sampleTimestamps.length;
     for (int i = 0; i < sampleCount; i++) {
-      SwerveModulePosition[] modulePositions = new SwerveModulePosition[4];
+      // Reuse pre-allocated array to avoid per-sample GC pressure.
       SwerveModulePosition[] moduleDeltas = new SwerveModulePosition[4];
       for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
-        modulePositions[moduleIndex] = modules[moduleIndex].getOdometryPositions()[i];
+        odometryModulePositions[moduleIndex] = modules[moduleIndex].getOdometryPositions()[i];
         moduleDeltas[moduleIndex] =
             new SwerveModulePosition(
-                modulePositions[moduleIndex].distanceMeters
+                odometryModulePositions[moduleIndex].distanceMeters
                     - lastModulePositions[moduleIndex].distanceMeters,
-                modulePositions[moduleIndex].angle);
-        lastModulePositions[moduleIndex] = modulePositions[moduleIndex];
+                odometryModulePositions[moduleIndex].angle);
+        lastModulePositions[moduleIndex] = odometryModulePositions[moduleIndex];
       }
 
       // Update gyro angle
@@ -264,7 +286,7 @@ public class Drive extends SubsystemBase {
         rawGyroRotation = rawGyroRotation.plus(new Rotation2d(twist.dtheta));
       }
 
-      poseEstimator.updateWithTime(sampleTimestamps[i], rawGyroRotation, modulePositions);
+      poseEstimator.updateWithTime(sampleTimestamps[i], rawGyroRotation, odometryModulePositions);
     }
 
     // Update gyro alert
@@ -293,6 +315,7 @@ public class Drive extends SubsystemBase {
     // Log unoptimized setpoints and setpoint speeds
     Logger.recordOutput("SwerveStates/Setpoints", setpointStates);
     Logger.recordOutput("SwerveChassisSpeeds/Setpoints", discreteSpeeds);
+    if (ntChassisSpeedsSetpoints != null) ntChassisSpeedsSetpoints.set(discreteSpeeds);
     lastSetpointStates = setpointStates.clone();
 
     // Send setpoints to modules (mutates setpointStates in place via optimize + cosineScale)

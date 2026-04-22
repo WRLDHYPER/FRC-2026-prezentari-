@@ -63,9 +63,16 @@ public class ShooterIOSim implements ShooterIO {
    */
   private static final int MAX_FIELD_FUEL_CAP = 192;
 
+  // kV for 4x Kraken X60 FOC (the motor model used by this sim): 12 V / 97 RPS free speed
+  private static final double SIM_KV_VOLTS_PER_RPS = 12.0 / 97.0;
+  // Proportional gain for the sim velocity controller (sim-only, not related to hardware PID)
+  private static final double SIM_KP_VOLTS_PER_RPS = 0.5;
+
   // All four Kraken X60 motors combined on one shaft, 1:1 gear ratio
   private final DCMotorSim sim;
   private double appliedVolts = 0.0;
+  private double velocitySetpointRPS = 0.0;
+  private boolean closedLoopActive = false;
 
   private final Supplier<Pose2d> robotPoseSupplier;
   private final IntSupplier fuelCount;
@@ -94,6 +101,12 @@ public class ShooterIOSim implements ShooterIO {
 
   @Override
   public void updateInputs(ShooterIOInputs inputs) {
+    if (closedLoopActive) {
+      double currentRPS = sim.getAngularVelocityRPM() / 60.0;
+      appliedVolts =
+          SIM_KV_VOLTS_PER_RPS * velocitySetpointRPS
+              + SIM_KP_VOLTS_PER_RPS * (velocitySetpointRPS - currentRPS);
+    }
     sim.setInputVoltage(MathUtil.clamp(appliedVolts, -12.0, 12.0));
     sim.update(0.02);
 
@@ -195,7 +208,14 @@ public class ShooterIOSim implements ShooterIO {
 
   @Override
   public void setVoltage(double volts) {
+    closedLoopActive = false;
     appliedVolts = volts;
+  }
+
+  @Override
+  public void setVelocity(double rotationsPerSecond) {
+    closedLoopActive = true;
+    velocitySetpointRPS = rotationsPerSecond;
   }
 
   @Override

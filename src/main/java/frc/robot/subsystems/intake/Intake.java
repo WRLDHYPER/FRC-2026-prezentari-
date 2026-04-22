@@ -22,12 +22,19 @@ public class Intake extends SubsystemBase {
     /** Pivot moving to partial stow position (0.16 rot), roller stopped. */
     PARTIAL_STOWING,
     /** Pivot at partial stow position (0.16 rot), roller stopped. */
-    PARTIAL_STOWED
+    PARTIAL_STOWED,
+    /**
+     * Pivot slowly stepping toward partial stow position at a controlled rate, roller stopped. Used
+     * during shooting to avoid jamming fuel.
+     */
+    SLOW_PARTIAL_STOWING
   }
 
   private final IntakeIO io;
   private final IntakeIOInputsAutoLogged inputs = new IntakeIOInputsAutoLogged();
   private IntakeState state = IntakeState.STOWED;
+  // Tracks the incrementally-stepped target position during SLOW_PARTIAL_STOWING
+  private double slowRetractTarget = 0.0;
 
   public Intake(IntakeIO io) {
     this.io = io;
@@ -82,6 +89,18 @@ public class Intake extends SubsystemBase {
         io.setPivotPosition(IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS);
         io.setRollerVoltage(0.0);
         break;
+
+      case SLOW_PARTIAL_STOWING:
+        io.setRollerVoltage(0.0);
+        slowRetractTarget =
+            Math.min(
+                slowRetractTarget + IntakeConstants.SLOW_PARTIAL_STOW_RATE_ROT_PER_S * 0.02,
+                IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS);
+        io.setPivotPosition(slowRetractTarget);
+        if (isPivotNear(IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS)) {
+          state = IntakeState.PARTIAL_STOWED;
+        }
+        break;
     }
   }
 
@@ -123,6 +142,18 @@ public class Intake extends SubsystemBase {
   /** Move the intake to the partial stow position (0.16 rot). Stops the roller. */
   public void partialStow() {
     state = IntakeState.PARTIAL_STOWING;
+  }
+
+  /**
+   * Slowly move the intake toward the partial stow position at a controlled rate. Used during
+   * shooting so fuel feeds smoothly without jamming. Initializes the step target from the current
+   * position so motion is continuous regardless of where the arm is.
+   */
+  public void slowPartialStow() {
+    if (state != IntakeState.SLOW_PARTIAL_STOWING) {
+      slowRetractTarget = inputs.pivotPositionRotations;
+      state = IntakeState.SLOW_PARTIAL_STOWING;
+    }
   }
 
   /** Run the roller in reverse to eject a game piece. Does not change pivot state. */

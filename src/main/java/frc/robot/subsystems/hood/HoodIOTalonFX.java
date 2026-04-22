@@ -5,7 +5,7 @@ import static frc.robot.util.PhoenixUtil.*;
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
-import com.ctre.phoenix6.controls.MotionMagicVoltage;
+import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
@@ -23,7 +23,7 @@ import frc.robot.constants.HoodConstants;
 public class HoodIOTalonFX implements HoodIO {
   private final TalonFX motor;
 
-  private final MotionMagicVoltage motionMagicRequest = new MotionMagicVoltage(0.0).withSlot(0);
+  private final PositionVoltage positionRequest = new PositionVoltage(0.0).withSlot(0);
   private final VoltageOut voltageRequest = new VoltageOut(0.0);
 
   private final StatusSignal<Angle> position;
@@ -46,12 +46,20 @@ public class HoodIOTalonFX implements HoodIO {
     config.Slot0.kD = HoodConstants.KD;
     config.Slot0.kS = HoodConstants.KS;
     config.Slot0.kV = HoodConstants.KV;
-    config.Slot0.kA = HoodConstants.KA;
-    config.MotionMagic.MotionMagicCruiseVelocity = HoodConstants.MOTION_MAGIC_CRUISE_VELOCITY;
-    config.MotionMagic.MotionMagicAcceleration = HoodConstants.MOTION_MAGIC_ACCELERATION;
     config.CurrentLimits.StatorCurrentLimit = HoodConstants.STATOR_CURRENT_LIMIT_AMPS;
     config.CurrentLimits.StatorCurrentLimitEnable = true;
+    // Soft limits prevent driving past physical bounds (0.0 = stow, 1.4 = max elevation).
+    // These stop the motor before hitting hard stops and prevent negative-position drift.
+    config.SoftwareLimitSwitch.ForwardSoftLimitEnable = true;
+    config.SoftwareLimitSwitch.ForwardSoftLimitThreshold = HoodConstants.MAX_ANGLE_ROTATIONS;
+    config.SoftwareLimitSwitch.ReverseSoftLimitEnable = true;
+    config.SoftwareLimitSwitch.ReverseSoftLimitThreshold = HoodConstants.MIN_ANGLE_ROTATIONS;
     tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
+
+    // Zero the rotor encoder assuming the hood starts at the stow position (0.0 rot).
+    // If the hood is not physically at stow on startup, disable this line and add a
+    // homing routine or absolute encoder instead.
+    tryUntilOk(5, () -> motor.setPosition(0.0, 0.25));
 
     position = motor.getPosition();
     velocity = motor.getVelocity();
@@ -75,7 +83,7 @@ public class HoodIOTalonFX implements HoodIO {
 
   @Override
   public void setPosition(double positionRotations) {
-    motor.setControl(motionMagicRequest.withPosition(positionRotations));
+    motor.setControl(positionRequest.withPosition(positionRotations));
   }
 
   @Override

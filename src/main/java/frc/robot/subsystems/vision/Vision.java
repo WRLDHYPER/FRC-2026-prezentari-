@@ -9,14 +9,9 @@ import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.networktables.BooleanPublisher;
-import edu.wpi.first.networktables.DoublePublisher;
-import edu.wpi.first.networktables.IntegerPublisher;
-import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.Constants;
-import frc.robot.constants.Constants.Mode;
 import frc.robot.constants.VisionConstants;
 import frc.robot.subsystems.drive.Drive;
 import java.util.function.BooleanSupplier;
@@ -46,17 +41,6 @@ public class Vision extends SubsystemBase {
   private boolean hasSeededFromVision = false;
   private double lastVisionUpdateTimestamp = 0.0;
 
-  // Per-camera last-accepted-measurement timestamp for staleness display
-  private final double[] lastCameraUpdateTimestamp;
-
-  // Targeted NT4 publishers for dashboard (REAL mode only)
-  private final BooleanPublisher[] ntCamConnected;
-  private final BooleanPublisher[] ntCamHasTarget;
-  private final IntegerPublisher[] ntCamTagCount;
-  private final DoublePublisher[] ntCamLatency;
-  private final DoublePublisher[] ntCamTimeSinceUpdate;
-  private final BooleanPublisher[] ntCamIsStale;
-
   /**
    * @param drive Drive subsystem (receives accepted vision measurements).
    * @param cameraEnabled Per-camera enable suppliers (indexed to match ios). A null entry means
@@ -74,38 +58,6 @@ public class Vision extends SubsystemBase {
     this.inputs = new VisionIOInputsAutoLogged[ios.length];
     for (int i = 0; i < ios.length; i++) {
       inputs[i] = new VisionIOInputsAutoLogged();
-    }
-
-    lastCameraUpdateTimestamp = new double[ios.length];
-
-    if (Constants.currentMode == Mode.REAL) {
-      NetworkTableInstance nt = NetworkTableInstance.getDefault();
-      ntCamConnected = new BooleanPublisher[ios.length];
-      ntCamHasTarget = new BooleanPublisher[ios.length];
-      ntCamTagCount = new IntegerPublisher[ios.length];
-      ntCamLatency = new DoublePublisher[ios.length];
-      ntCamTimeSinceUpdate = new DoublePublisher[ios.length];
-      ntCamIsStale = new BooleanPublisher[ios.length];
-      for (int i = 0; i < ios.length; i++) {
-        String name =
-            i < VisionConstants.LIMELIGHT_NAMES.length
-                ? VisionConstants.LIMELIGHT_NAMES[i]
-                : "Camera" + i;
-        String prefix = "Vision/" + name + "/";
-        ntCamConnected[i] = nt.getBooleanTopic(prefix + "connected").publish();
-        ntCamHasTarget[i] = nt.getBooleanTopic(prefix + "hasTarget").publish();
-        ntCamTagCount[i] = nt.getIntegerTopic(prefix + "tagCount").publish();
-        ntCamLatency[i] = nt.getDoubleTopic(prefix + "latencySeconds").publish();
-        ntCamTimeSinceUpdate[i] = nt.getDoubleTopic(prefix + "timeSinceLastUpdate").publish();
-        ntCamIsStale[i] = nt.getBooleanTopic(prefix + "isStale").publish();
-      }
-    } else {
-      ntCamConnected = null;
-      ntCamHasTarget = null;
-      ntCamTagCount = null;
-      ntCamLatency = null;
-      ntCamTimeSinceUpdate = null;
-      ntCamIsStale = null;
     }
   }
 
@@ -146,17 +98,6 @@ public class Vision extends SubsystemBase {
         continue;
 
       bestCandidate = evaluateCamera(i, cameraName, omega, robotSpeed, currentPose, bestCandidate);
-
-      // Publish bare-minimum camera status to NT4 (REAL mode only)
-      if (Constants.currentMode == Mode.REAL) {
-        double timeSince = Timer.getFPGATimestamp() - lastCameraUpdateTimestamp[i];
-        ntCamConnected[i].set(inputs[i].connected);
-        ntCamHasTarget[i].set(inputs[i].hasTarget);
-        ntCamTagCount[i].set(inputs[i].tagCount);
-        ntCamLatency[i].set(inputs[i].latencySeconds);
-        ntCamTimeSinceUpdate[i].set(timeSince);
-        ntCamIsStale[i].set(timeSince > STALE_SEED_TIMEOUT);
-      }
     }
 
     // Act on the best camera measurement for this cycle.
@@ -178,7 +119,6 @@ public class Vision extends SubsystemBase {
       }
 
       lastVisionUpdateTimestamp = now;
-      lastCameraUpdateTimestamp[bestCandidate.cameraIndex] = now;
     } else {
       Logger.recordOutput("Vision/Seeded", false);
     }
@@ -266,7 +206,7 @@ public class Vision extends SubsystemBase {
     double score = (in.tagCount * 2.0) - (in.avgTagDistance * 0.4) - (in.tagAmbiguity * 3.0);
 
     if (currentBest == null || score > currentBest.score) {
-      return new VisionCandidate(pose, in.captureTimestamp, stdDevs, score, in.tagCount, i);
+      return new VisionCandidate(pose, in.captureTimestamp, stdDevs, score);
     }
 
     return currentBest;
@@ -311,22 +251,12 @@ public class Vision extends SubsystemBase {
     final double timestamp;
     final Matrix<N3, N1> stdDevs;
     final double score;
-    final int tagCount;
-    final int cameraIndex;
 
-    VisionCandidate(
-        Pose2d pose,
-        double timestamp,
-        Matrix<N3, N1> stdDevs,
-        double score,
-        int tagCount,
-        int cameraIndex) {
+    VisionCandidate(Pose2d pose, double timestamp, Matrix<N3, N1> stdDevs, double score) {
       this.pose = pose;
       this.timestamp = timestamp;
       this.stdDevs = stdDevs;
       this.score = score;
-      this.tagCount = tagCount;
-      this.cameraIndex = cameraIndex;
     }
   }
 }

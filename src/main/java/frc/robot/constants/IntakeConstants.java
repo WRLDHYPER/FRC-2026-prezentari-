@@ -22,16 +22,22 @@ public final class IntakeConstants {
   // CANcoder absolute offset
   public static final double CANCODER_OFFSET_ROTATIONS = -0.08056640625;
 
-  // MotionMagic PID (Slot 0) — mockup estimates, tune on real robot
-  public static final double PIVOT_KP = 120.0; // TODO: tune
+  // MotionMagic PID (Slot 0) — tuned from Tuner X CSV, 2026-04-22
+  public static final double PIVOT_KP = 90.0;
   public static final double PIVOT_KI = 0.0;
-  public static final double PIVOT_KD = 2.0; // TODO: tune
-  public static final double PIVOT_KS = 0.25; // TODO: tune (static friction, V)
-  public static final double PIVOT_KV = 0.13; // TODO: tune (V·s/rot)
+  public static final double PIVOT_KD = 3.0;
+  public static final double PIVOT_KS = 0.32; // static friction (V)
+  public static final double PIVOT_KV = 0.13; // V·s/rot
   public static final double PIVOT_KA = 0.0; // TODO: tune (acceleration feedforward)
+  // kG: gravity feedforward with Arm_Cosine profile. Assumes position 0.0 = arm horizontal.
+  // If deployed (0.0 rot) is not horizontal, this will need adjustment.
+  public static final double PIVOT_KG = 0.45; // TODO: verify arm geometry at pos=0
   // MotionMagic profile in mechanism (pivot axle) rot/s and rot/s²
-  public static final double MOTION_MAGIC_CRUISE_VELOCITY = 2.0; // TODO: tune
-  public static final double MOTION_MAGIC_ACCELERATION = 8.0; // TODO: tune
+  public static final double MOTION_MAGIC_CRUISE_VELOCITY = 1.75;
+  public static final double MOTION_MAGIC_ACCELERATION = 8.0;
+
+  // Slow retract rate used during shooting to avoid jamming fuel (mechanism rotations per second)
+  public static final double SLOW_PARTIAL_STOW_RATE_ROT_PER_S = 0.35;
 
   // Voltage commands
   public static final double ROLLER_INTAKE_VOLTS = 12.0;

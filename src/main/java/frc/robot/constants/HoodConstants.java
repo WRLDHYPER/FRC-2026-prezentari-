@@ -12,16 +12,12 @@ public final class HoodConstants {
   public static final double MAX_ANGLE_ROTATIONS = 1.4;
   public static final double AT_GOAL_TOLERANCE_ROTATIONS = 0.005;
 
-  // MotionMagic PID (Slot 0) — mockup estimates, tune on real robot
-  public static final double KP = 400.0; // TODO: tune
-  public static final double KI = 0.0;
-  public static final double KD = 5.0; // TODO: tune
-  public static final double KS = 0.30; // TODO: tune (static friction, V)
-  public static final double KV = 0.15; // TODO: tune (V·s/rot)
-  public static final double KA = 0.0; // TODO: tune (acceleration feedforward)
-  // MotionMagic profile in hood mechanism rot/s and rot/s²
-  public static final double MOTION_MAGIC_CRUISE_VELOCITY = 1.0; // TODO: tune
-  public static final double MOTION_MAGIC_ACCELERATION = 5.0; // TODO: tune
+  // PositionVoltage PID (Slot 0)
+  public static final double KP = 39.0;
+  public static final double KI = 8.5;
+  public static final double KD = 0.5;
+  public static final double KS = 0.30;
+  public static final double KV = 0.15;
 
   // Current limit
   public static final double STATOR_CURRENT_LIMIT_AMPS = 40.0;

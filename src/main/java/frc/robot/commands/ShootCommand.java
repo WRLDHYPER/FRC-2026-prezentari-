@@ -24,9 +24,9 @@ import org.littletonrobotics.junction.Logger;
 
 /**
  * Aims the robot at the correct target (hub or pass zone) based on field position, interpolates
- * shooter voltage and hood angle from distance LUTs, then feeds fuel once the heading is locked and
- * the shooter is at speed. Gradually retracts the intake to push remaining fuel into the feeder
- * while shooting. On release, redeploys the intake and leaves the shooter idling.
+ * shooter velocity and hood angle from distance LUTs, then feeds fuel once the heading is locked
+ * and the shooter is at speed. Gradually retracts the intake to push remaining fuel into the feeder
+ * while shooting. On release, redeploys the intake and leaves the shooter idling at low voltage.
  */
 public class ShootCommand extends Command {
 
@@ -59,8 +59,6 @@ public class ShootCommand extends Command {
   private TargetType targetType = TargetType.HUB;
   // Current target heading — stored as field so isReadyToFire() can read it without recalculating
   private Rotation2d currentTargetHeading = Rotation2d.kZero;
-  // True after the intake has been commanded to partial-stow for this run (one-shot)
-  private boolean hasPartialStowed = false;
 
   /**
    * Aims and shoots with no manual translation. Heading locks to target and robot holds position
@@ -105,7 +103,6 @@ public class ShootCommand extends Command {
   public void initialize() {
     headingController.reset(drive.getRotation().getRadians());
     updateTargetType();
-    hasPartialStowed = false;
     // Pre-seed shooter/hood so they start spinning before the first execute tick
     applyShooterState();
   }
@@ -126,7 +123,7 @@ public class ShootCommand extends Command {
             .plus(Rotation2d.fromRadians(ShootComConstants.SHOOTER_HEADING_OFFSET_RADIANS));
 
     // Always spin up shooter and position hood
-    shooter.runVolts(ShootComConstants.SHOOT_VOLTAGE_LUT.get(distance));
+    shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distance));
     hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distance));
 
     // Only feed once heading is locked and shooter is at speed
@@ -135,16 +132,10 @@ public class ShootCommand extends Command {
     if (ready) {
       rollerFloor.runForward();
       feeder.runForward();
-      // Partially stow intake (once) to push remaining fuel toward the feeder
-      if (!hasPartialStowed) {
-        intake.partialStow();
-        hasPartialStowed = true;
-      }
-    } else {
-      rollerFloor.stop();
-      feeder.stop();
+      // Slowly retract intake toward partial stow each cycle to push fuel toward the feeder
+      // without jamming. slowPartialStow() is idempotent once the state is active.
+      intake.slowPartialStow();
     }
-
     Logger.recordOutput("ShootCommand/TargetType", targetType.toString());
     Logger.recordOutput("ShootCommand/DistanceMeters", distance);
     Logger.recordOutput("ShootCommand/TargetHeadingDeg", currentTargetHeading.getDegrees());
@@ -216,8 +207,11 @@ public class ShootCommand extends Command {
         Math.abs(
             MathUtil.angleModulus(
                 drive.getRotation().getRadians() - currentTargetHeading.getRadians()));
+    double shooterError = Math.abs(shooter.getVelocity() - shooter.getVelocitySetpoint());
     boolean headingOk = headingError < ShootComConstants.HEADING_TOLERANCE_RADIANS;
-    boolean shooterOk = shooter.getVelocity() >= ShootComConstants.SHOOTER_READY_MIN_RPS;
+    boolean shooterOk = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
+    Logger.recordOutput("ShootCommand/HeadingErrorRad", headingError);
+    Logger.recordOutput("ShootCommand/ShooterErrorRPS", shooterError);
     return headingOk && shooterOk;
   }
 
@@ -232,10 +226,10 @@ public class ShootCommand extends Command {
     }
   }
 
-  /** Seed shooter voltage and hood angle from LUT at the current distance. */
+  /** Seed shooter velocity and hood angle from LUT at the current distance. */
   private void applyShooterState() {
     double distance = drive.getPose().getTranslation().getDistance(getTarget());
-    shooter.runVolts(ShootComConstants.SHOOT_VOLTAGE_LUT.get(distance));
+    shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distance));
     hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distance));
   }
 

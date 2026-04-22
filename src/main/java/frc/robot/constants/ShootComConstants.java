@@ -37,36 +37,36 @@ public final class ShootComConstants {
   // Readiness thresholds — feeder/rollerFloor only run when both conditions are met
   /** Heading error threshold (radians) before feeding starts (~3°). */
   public static final double HEADING_TOLERANCE_RADIANS = 0.05;
-  /** Minimum shooter velocity (RPS) before feeding starts. */
-  public static final double SHOOTER_READY_MIN_RPS = 15.0;
+  /** Allowed shooter velocity error (RPS) relative to setpoint before feeding starts (~5%). */
+  public static final double SHOOTER_READY_RPS_TOLERANCE = 2.0;
   /** Shooter voltage applied after command ends, keeping flywheel warm for the next shot. */
   public static final double SHOOTER_IDLE_VOLTS = 3.0;
 
-  // LUT seed data: {distance_meters, value} pairs — derived from sim physics
-  // Hub center Z = 1.5748 m; launch Z = 0.52 m; rise target = 1.0548 m; g_sim = 11 m/s²
-  // Launch angle 55°; drum radius 0.0508 m; shooter -0.25 m behind robot center (0.25 m closer)
-  // Exit speed v = sqrt(11·d²/(2·cos²(55°)·(d·tan(55°)−1.0548))) where d = robot_dist − 0.25
-  // Voltage = v / (2π×0.0508 × 97/12) ≈ v / 2.58  (Kraken X60 FOC, free speed 97 RPS at 12 V)
-  // Tune these values on the real robot — sim-matched but not hardware-calibrated
-  public static final double[][] SHOOT_VOLTAGE_LUT_DATA = {
-    {1.5, 2.3}, {2.5, 2.4}, {3.5, 2.7}, {4.5, 3.0}, {6.0, 3.4}
-  };
-  // Hood angle in mechanism rotations: higher = steeper trajectory
-  // Close range needs steep angle to reach hub height; long range needs more pitch for gravity
-  // TODO: tune — values are proportionally scaled from old 32.6:1 mechanism to new 3:1
-  public static final double[][] HOOD_ANGLE_LUT_DATA = {
-    {1.5, 0.93}, {2.5, 0.84}, {3.5, 0.84}, {4.5, 1.03}, {6.0, 1.31}
+  // LUT seed data: {distance_meters, rps} pairs
+  public static final double[][] SHOOT_VELOCITY_LUT_DATA = {
+    {1.5, 28.0},
+    {2.0, 31.0},
+    {3.0, 35.0},
+    {4.0, 35.0},
   };
 
-  // Distance (m) -> shooter voltage (V)
-  public static final InterpolatingDoubleTreeMap SHOOT_VOLTAGE_LUT =
+  // LUT seed data: {distance_meters, mechansim rotations} pairs
+  public static final double[][] HOOD_ANGLE_LUT_DATA = {
+    {1.5, 0.35},
+    {2.0, 0.45},
+    {3.0, 0.6},
+    {4.0, 0.8},
+  };
+
+  // Distance (m) -> shooter velocity (RPS)
+  public static final InterpolatingDoubleTreeMap SHOOT_VELOCITY_LUT =
       new InterpolatingDoubleTreeMap();
   // Distance (m) -> hood angle (mechanism rotations)
   public static final InterpolatingDoubleTreeMap HOOD_ANGLE_LUT = new InterpolatingDoubleTreeMap();
 
   static {
-    for (double[] entry : SHOOT_VOLTAGE_LUT_DATA) {
-      SHOOT_VOLTAGE_LUT.put(entry[0], entry[1]);
+    for (double[] entry : SHOOT_VELOCITY_LUT_DATA) {
+      SHOOT_VELOCITY_LUT.put(entry[0], entry[1]);
     }
     for (double[] entry : HOOD_ANGLE_LUT_DATA) {
       HOOD_ANGLE_LUT.put(entry[0], entry[1]);

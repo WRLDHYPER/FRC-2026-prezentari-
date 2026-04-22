@@ -15,8 +15,22 @@ public final class VisionConstants {
   // Pose estimation filter thresholds
   public static final int MIN_TAG_COUNT = 1;
   public static final double MAX_POSE_DISTANCE_METERS = 5.0;
+  // Reject vision measurements when rotating faster than this (rad/s) — MegaTag2 is yaw-rate
+  // sensitive.
+  public static final double MAX_VISION_OMEGA_RAD_PER_SEC = 2.0;
+  // Reject vision measurements when moving faster than this (m/s) — reduces motion-blur / latency
+  // errors.
+  public static final double MAX_VISION_SPEED_MPS = 3.5;
+  // Per-tag-count distance limits (meters)
+  public static final double MAX_SINGLE_TAG_DISTANCE_M = 4.0;
+  public static final double MAX_MULTI_TAG_DISTANCE_M = 6.0;
+  // Per-tag-count ambiguity limits
   // Tighter single-tag ambiguity threshold — single-tag solves are more sensitive to bad geometry.
-  public static final double MAX_SINGLE_TAG_AMBIGUITY = 0.15; // was 0.3
+  public static final double MAX_SINGLE_TAG_AMBIGUITY = 0.10; // was 0.15
+  public static final double MAX_MULTI_TAG_AMBIGUITY = 0.25;
+  // Maximum plausible position jump vs odometry at capture time (meters)
+  public static final double MAX_PLAUSIBLE_JUMP_SINGLE = 0.4;
+  public static final double MAX_PLAUSIBLE_JUMP_MULTI = 0.8;
 
   // Distance-scaled noise model (6328 Mechanical Advantage formula):
   //   xyStdDev = COEFFICIENT * (avgTagDistance² / tagCount)
@@ -27,9 +41,9 @@ public final class VisionConstants {
   //   3m / 4 tags → 0.011m   (close, very trusted)
   //   7m / 2 tags → 0.123m   (max detection range, appropriately skeptical)
   //  14.7m/ 2 tags → 0.540m  (observed field scenario, was incorrectly flat 0.3m)
-  public static final double MULTI_TAG_XY_STD_DEV_COEFFICIENT = 0.005; // TODO: tune on real robot
+  public static final double MULTI_TAG_XY_STD_DEV_COEFFICIENT = 0.04; // TODO: tune on real robot
   // Single-tag: higher coefficient — noisier and more ambiguous solve.
-  public static final double SINGLE_TAG_XY_STD_DEV_COEFFICIENT = 0.025; // TODO: tune on real robot
+  public static final double SINGLE_TAG_XY_STD_DEV_COEFFICIENT = 0.15; // TODO: tune on real robot
   // Never trust vision for heading — Pigeon 2 gyro is far more accurate.
   public static final double VISION_THETA_STD_DEV = 9999.0;
   // Clamp avgTagDistance before applying formula to prevent absurd values.

@@ -1,7 +1,6 @@
 package frc.robot.generated;
 
 import static edu.wpi.first.units.Units.*;
-
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.configs.*;
 import com.ctre.phoenix6.hardware.*;
@@ -94,8 +93,7 @@ public class TunerConstants {
 
   private static final double kDriveGearRatio = 6.122448979591837;
   private static final double kSteerGearRatio = 21.428571428571427;
-  private static final Distance kWheelRadius =
-      Meters.of(0.084); // Measured: wheel delta 63.321 rad, gyro delta 13.848 rad
+  private static final Distance kWheelRadius = Meters.of(0.05);
 
   private static final boolean kInvertLeftSide = false;
   private static final boolean kInvertRightSide = true;

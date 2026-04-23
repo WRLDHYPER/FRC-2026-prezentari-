@@ -15,7 +15,7 @@ public final class IntakeConstants {
   // 0.16 = partial stow (arm raised for traversal under low obstacles)
   // 0.33 = fully stowed
   public static final double PIVOT_DEPLOYED_ROTATIONS = 0.0;
-  public static final double PIVOT_PARTIAL_STOW_ROTATIONS = 0.16;
+  public static final double PIVOT_PARTIAL_STOW_ROTATIONS = 0.18;
   public static final double PIVOT_STOWED_ROTATIONS = 0.33;
   public static final double PIVOT_AT_GOAL_TOLERANCE_ROTATIONS = 0.02;
 
@@ -28,10 +28,10 @@ public final class IntakeConstants {
   public static final double PIVOT_KD = 3.0;
   public static final double PIVOT_KS = 0.32; // static friction (V)
   public static final double PIVOT_KV = 0.13; // V·s/rot
-  public static final double PIVOT_KA = 0.0; // TODO: tune (acceleration feedforward)
+  public static final double PIVOT_KA = 0.0;
   // kG: gravity feedforward with Arm_Cosine profile. Assumes position 0.0 = arm horizontal.
   // If deployed (0.0 rot) is not horizontal, this will need adjustment.
-  public static final double PIVOT_KG = 0.45; // TODO: verify arm geometry at pos=0
+  public static final double PIVOT_KG = 0.45;
   // MotionMagic profile in mechanism (pivot axle) rot/s and rot/s²
   public static final double MOTION_MAGIC_CRUISE_VELOCITY = 1.75;
   public static final double MOTION_MAGIC_ACCELERATION = 8.0;

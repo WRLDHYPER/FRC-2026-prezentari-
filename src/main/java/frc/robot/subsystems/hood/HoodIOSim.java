@@ -10,7 +10,7 @@ import frc.robot.constants.HoodConstants;
 /** Physics sim implementation of Hood IO. */
 public class HoodIOSim implements HoodIO {
   private static final DCMotor GEARBOX = DCMotor.getKrakenX44(1);
-  private static final double MOI_KG_M2 = 0.001; // TODO: refine with CAD
+  private static final double MOI_KG_M2 = 0.001;
 
   private final DCMotorSim sim;
   private final PIDController controller = new PIDController(20.0, 0.0, 0.0);

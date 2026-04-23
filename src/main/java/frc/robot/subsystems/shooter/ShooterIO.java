@@ -5,10 +5,10 @@ import org.littletonrobotics.junction.AutoLog;
 public interface ShooterIO {
   @AutoLog
   public static class ShooterIOInputs {
-    public boolean connected = false;
+    public boolean[] connected = new boolean[4]; // [leader, follower1, follower2, follower3]
     public double velocityRotPerSec = 0.0;
     public double appliedVolts = 0.0;
-    public double currentAmps = 0.0;
+    public double[] currentAmps = new double[4]; // per-motor stator current
   }
 
   /** Updates the set of loggable inputs. */
@@ -19,9 +19,6 @@ public interface ShooterIO {
 
   /** Run motors at the specified velocity (rotations per second) using closed-loop PID. */
   public default void setVelocity(double rotationsPerSecond) {}
-
-  /** Update closed-loop PID gains live (no reset, no persist). */
-  public default void setPID(double kP, double kI, double kD, double kV) {}
 
   /**
    * Enable or disable projectile firing in simulation. Only meaningful in ShooterIOSim — real and

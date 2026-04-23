@@ -7,8 +7,7 @@ public final class RollerFloorConstants {
   public static final double GEAR_RATIO = 3.0;
 
   // Voltage commands
-  public static final double FORWARD_VOLTS = 6.0; // TODO: tune
-  public static final double REVERSE_VOLTS = -6.0; // TODO: tune
+  public static final double FORWARD_VOLTS = 8.0;
 
   // Current limit
   public static final double STATOR_CURRENT_LIMIT_AMPS = 60.0;

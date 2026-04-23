@@ -13,6 +13,7 @@ import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
+import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
@@ -110,10 +111,10 @@ public class ShooterIOSim implements ShooterIO {
     sim.setInputVoltage(MathUtil.clamp(appliedVolts, -12.0, 12.0));
     sim.update(0.02);
 
-    inputs.connected = true;
+    Arrays.fill(inputs.connected, true);
     inputs.velocityRotPerSec = sim.getAngularVelocityRPM() / 60.0;
     inputs.appliedVolts = appliedVolts;
-    inputs.currentAmps = Math.abs(sim.getCurrentDrawAmps());
+    Arrays.fill(inputs.currentAmps, Math.abs(sim.getCurrentDrawAmps()) / 4.0);
 
     shotCooldownTimer += 0.02;
 

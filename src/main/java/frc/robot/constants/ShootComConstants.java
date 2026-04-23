@@ -16,10 +16,10 @@ public final class ShootComConstants {
   public static final Translation2d PASS_ZONE_2_BLUE =
       new Translation2d(2.6, Constants.FIELD_WIDTH_METERS - 1.6);
 
-  // Shoot zone: blue alliance zone — robot aims at hub when X < 4.5 m (blue side)
+  // Shoot zone: blue alliance zone - robot aims at hub when X < 4.5 m (blue side)
   public static final double SHOOT_ZONE_X_MAX = 4.5;
-  public static final double SHOOT_ZONE_Y_MIN = 0.5; // TODO: refine
-  public static final double SHOOT_ZONE_Y_MAX = 7.5; // TODO: refine
+  public static final double SHOOT_ZONE_Y_MIN = 0.5;
+  public static final double SHOOT_ZONE_Y_MAX = 7.5;
 
   // Y threshold splitting Pass Zone 1 (below) from Pass Zone 2 (above)
   // Y does not flip in WPILib blue-origin convention, so same value for both alliances
@@ -44,10 +44,10 @@ public final class ShootComConstants {
 
   // LUT seed data: {distance_meters, rps} pairs
   public static final double[][] SHOOT_VELOCITY_LUT_DATA = {
-    {1.5, 28.0},
-    {2.0, 31.0},
-    {3.0, 35.0},
-    {4.0, 35.0},
+    {1.5, 25.0},
+    {2.0, 27.0},
+    {3.0, 30.0},
+    {4.0, 32.0},
   };
 
   // LUT seed data: {distance_meters, mechansim rotations} pairs

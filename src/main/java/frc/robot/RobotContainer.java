@@ -6,9 +6,12 @@ import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.GenericHID.RumbleType;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
+import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.ShootCommand;
@@ -42,12 +45,12 @@ import frc.robot.subsystems.rollerfloor.RollerFloorIOTalonFX;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.shooter.ShooterIO;
 import frc.robot.subsystems.shooter.ShooterIOSim;
-import frc.robot.subsystems.shooter.ShooterIOSparkFlex;
+import frc.robot.subsystems.shooter.ShooterIOTalonFX;
 import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOLimelight;
 import frc.robot.subsystems.vision.VisionIOSim;
-import java.util.function.BooleanSupplier;
+import frc.robot.util.HubShiftUtil;
 import org.ironmaple.simulation.SimulatedArena;
 import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
 import org.ironmaple.simulation.seasonspecific.rebuilt2026.Arena2026Rebuilt;
@@ -92,12 +95,11 @@ public class RobotContainer {
         intake = new Intake(new IntakeIOTalonFX());
         rollerFloor = new RollerFloor(new RollerFloorIOTalonFX());
         feeder = new Feeder(new FeederIOTalonFX());
-        shooter = new Shooter(new ShooterIOSparkFlex());
+        shooter = new Shooter(new ShooterIOTalonFX());
         hood = new Hood(new HoodIOTalonFX());
         vision =
             new Vision(
                 drive,
-                new BooleanSupplier[] {null, null, intake::isDeployed, null},
                 cameraTransforms(),
                 new VisionIOLimelight("limelight-left"),
                 new VisionIOLimelight("limelight-right"),
@@ -137,7 +139,6 @@ public class RobotContainer {
         vision =
             new Vision(
                 drive,
-                new BooleanSupplier[] {null, null, intake::isDeployed, null},
                 cameraTransforms(),
                 new VisionIOSim(
                     driveSimulation::getSimulatedDriveTrainPose,
@@ -207,9 +208,9 @@ public class RobotContainer {
             () -> -controller.getRightX()));
 
     // Intake controls
-    // Cross: deploy intake and start roller
+    // Deploy intake and start roller
     controller.cross().onTrue(Commands.runOnce(intake::deploy, intake));
-    // Triangle: stop roller and retract intake to stowed
+    // Stop roller and retract intake to stowed
     controller.triangle().onTrue(Commands.runOnce(intake::partialStow, intake));
 
     controller.circle().onTrue(Commands.runOnce(feeder::runForward, feeder));
@@ -226,7 +227,7 @@ public class RobotContainer {
     // Shoot: autoaim to hub, velocity-controlled shooter, run feeder while R1 is held
     // XY translation remains active via left joystick; heading locks to hub
     controller
-        .R1()
+        .L1()
         .whileTrue(
             new ShootCommand(
                 drive,
@@ -237,6 +238,19 @@ public class RobotContainer {
                 intake,
                 () -> -controller.getLeftY(),
                 () -> -controller.getLeftX()));
+
+    // Rumble controller for 0.3s when a shift is about to end (≤5s remaining in current shift)
+    new Trigger(
+            () ->
+                DriverStation.isTeleopEnabled()
+                    && HubShiftUtil.getInstance().getShiftTimeRemaining()
+                        <= HubShiftUtil.RUMBLE_WARNING_SECS
+                    && HubShiftUtil.getInstance().getShiftTimeRemaining() >= 0)
+        .onTrue(
+            Commands.runOnce(() -> controller.setRumble(RumbleType.kBothRumble, 1.0))
+                .andThen(Commands.waitSeconds(0.3))
+                .andThen(
+                    Commands.runOnce(() -> controller.setRumble(RumbleType.kBothRumble, 0.0))));
 
     // Reset gyro to 0 degrees when options button is pressed
     controller

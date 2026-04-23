@@ -14,7 +14,6 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.Constants;
 import frc.robot.constants.VisionConstants;
 import frc.robot.subsystems.drive.Drive;
-import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -32,8 +31,6 @@ public class Vision extends SubsystemBase {
   private final Drive drive;
   private final VisionIO[] ios;
   private final VisionIOInputsAutoLogged[] inputs;
-  // Per-camera enable suppliers. null entry or out-of-bounds index means always enabled.
-  private final BooleanSupplier[] cameraEnabled;
   // Robot-to-camera transforms for ray visualization. May be shorter than ios.length.
   private final Transform3d[] robotToCameras;
 
@@ -43,17 +40,13 @@ public class Vision extends SubsystemBase {
 
   /**
    * @param drive Drive subsystem (receives accepted vision measurements).
-   * @param cameraEnabled Per-camera enable suppliers (indexed to match ios). A null entry means
-   *     always enabled. Pass an empty array to enable all cameras.
    * @param robotToCameras Per-camera robot-to-camera transforms for ray visualization. Pass an
    *     empty array to skip ray logging.
    * @param ios One VisionIO per camera, in order: left, right, front, back.
    */
-  public Vision(
-      Drive drive, BooleanSupplier[] cameraEnabled, Transform3d[] robotToCameras, VisionIO... ios) {
+  public Vision(Drive drive, Transform3d[] robotToCameras, VisionIO... ios) {
     this.drive = drive;
     this.ios = ios;
-    this.cameraEnabled = cameraEnabled;
     this.robotToCameras = robotToCameras;
     this.inputs = new VisionIOInputsAutoLogged[ios.length];
     for (int i = 0; i < ios.length; i++) {
@@ -61,11 +54,9 @@ public class Vision extends SubsystemBase {
     }
   }
 
-  /**
-   * Convenience overload that enables all cameras and skips ray logging (used for REPLAY stubs).
-   */
+  /** Convenience overload that skips ray logging (used for REPLAY stubs). */
   public Vision(Drive drive, VisionIO... ios) {
-    this(drive, new BooleanSupplier[0], new Transform3d[0], ios);
+    this(drive, new Transform3d[0], ios);
   }
 
   @Override
@@ -92,10 +83,6 @@ public class Vision extends SubsystemBase {
       Logger.processInputs("Vision/" + cameraName, inputs[i]);
 
       logTagRays(i, cameraName);
-
-      // Skip if an enable supplier exists for this camera and it returns false
-      if (i < cameraEnabled.length && cameraEnabled[i] != null && !cameraEnabled[i].getAsBoolean())
-        continue;
 
       bestCandidate = evaluateCamera(i, cameraName, omega, robotSpeed, currentPose, bestCandidate);
     }

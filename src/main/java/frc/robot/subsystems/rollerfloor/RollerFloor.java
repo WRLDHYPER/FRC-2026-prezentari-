@@ -25,11 +25,6 @@ public class RollerFloor extends SubsystemBase {
     io.setVoltage(RollerFloorConstants.FORWARD_VOLTS);
   }
 
-  /** Run the roller floor in reverse at the configured voltage. */
-  public void runReverse() {
-    io.setVoltage(RollerFloorConstants.REVERSE_VOLTS);
-  }
-
   /** Stop the roller floor. */
   public void stop() {
     io.setVoltage(0.0);

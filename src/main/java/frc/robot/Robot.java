@@ -5,6 +5,7 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.constants.Constants;
 import frc.robot.constants.Constants.Mode;
+import frc.robot.util.HubShiftUtil;
 import frc.robot.util.LimelightHelpers;
 import org.ironmaple.simulation.SimulatedArena;
 import org.littletonrobotics.junction.LogFileUtil;
@@ -42,9 +43,9 @@ public class Robot extends LoggedRobot {
     // Set up data receivers & replay source
     switch (Constants.currentMode) {
       case REAL:
-        // Running on a real robot, log to a USB stick ("/U/logs") and publish to NT4 for
-        // live AdvantageScope monitoring.
-        Logger.addDataReceiver(new WPILOGWriter());
+        // Running on a real robot, publish to NT4 for live AdvantageScope monitoring.
+        // WPILOGWriter disabled — uncomment to re-enable logging to storage.
+        // Logger.addDataReceiver(new WPILOGWriter("/V/logs"));
         Logger.addDataReceiver(new NT4Publisher());
         break;
 
@@ -80,6 +81,9 @@ public class Robot extends LoggedRobot {
   public void robotPeriodic() {
     // Run the command scheduler, which polls buttons and runs all scheduled commands
     CommandScheduler.getInstance().run();
+
+    // Update hub shift state and publish to SmartDashboard / AdvantageKit logs
+    HubShiftUtil.getInstance().update();
 
     // Log 3D component poses for AdvantageScope visualization
     robotContainer.updateVisualization();

@@ -26,7 +26,7 @@ public final class VisionConstants {
   public static final double MAX_MULTI_TAG_DISTANCE_M = 6.0;
   // Per-tag-count ambiguity limits
   // Tighter single-tag ambiguity threshold — single-tag solves are more sensitive to bad geometry.
-  public static final double MAX_SINGLE_TAG_AMBIGUITY = 0.10; // was 0.15
+  public static final double MAX_SINGLE_TAG_AMBIGUITY = 0.10;
   public static final double MAX_MULTI_TAG_AMBIGUITY = 0.25;
   // Maximum plausible position jump vs odometry at capture time (meters)
   public static final double MAX_PLAUSIBLE_JUMP_SINGLE = 0.4;
@@ -51,7 +51,7 @@ public final class VisionConstants {
   public static final double MAX_TAG_DISTANCE_FOR_STD_DEV = 7.0; // meters
 
   // Simulation: FOV and max detection range.
-  // LL3A spec: 68.8° H × 49.7° V. LL3 is slightly wider but close enough for sim.
+  // LL3A spec: 68.8 H × 49.7 V. LL3 is slightly wider but close enough for sim.
   public static final double CAMERA_FOV_DEGREES = 68.8;
   public static final double CAMERA_VFOV_DEGREES = 49.7;
   public static final double MAX_DETECTION_DISTANCE_METERS = 7.0;

@@ -118,7 +118,7 @@ public class RobotContainer {
 
       case SIM:
         // Register the 2026 REBUILT arena (must happen before any getInstance() call)
-        SimulatedArena.overrideInstance(new Arena2026Rebuilt());
+        SimulatedArena.overrideInstance(new Arena2026Rebuilt(false));
         // Create maple-sim physics world for swerve
         driveSimulation =
             new SwerveDriveSimulation(

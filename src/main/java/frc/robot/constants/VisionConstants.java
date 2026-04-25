@@ -28,27 +28,38 @@ public final class VisionConstants {
   // Tighter single-tag ambiguity threshold — single-tag solves are more sensitive to bad geometry.
   public static final double MAX_SINGLE_TAG_AMBIGUITY = 0.10;
   public static final double MAX_MULTI_TAG_AMBIGUITY = 0.25;
-  // Maximum plausible position jump vs odometry at capture time (meters)
+  // Maximum plausible position jump vs odometry at capture time (meters).
+  // Tight — bad measurements are kept out of the Kalman. Stale-state reseeds handle large drifts
+  // after STALE_SEED_TIMEOUT_SECONDS (hard setPose), so we don't need looser thresholds here.
   public static final double MAX_PLAUSIBLE_JUMP_SINGLE = 0.4;
   public static final double MAX_PLAUSIBLE_JUMP_MULTI = 0.8;
-
-  // Distance-scaled noise model (6328 Mechanical Advantage formula):
-  //   xyStdDev = COEFFICIENT * (avgTagDistance² / tagCount)
-  // This quadratically grows uncertainty with range, matching how pixel noise → position error
-  // scales with distance. More tags reduce uncertainty proportionally.
-  //
+  // Seconds without an accepted measurement before the next high-quality multi-tag estimate
+  // triggers a hard setPose() reseed instead of a Kalman addVisionMeasurement().
+  public static final double STALE_SEED_TIMEOUT_SECONDS = 3.5;
+  // Minimum score threshold for force-reseeding (initial seed or stale reseed).
+  // score = tagCount*2 - avgTagDist*0.4 - worstAmbiguity*3. Requires at least 2 tags.
+  public static final double MIN_RESEED_SCORE = 1.5;
+  // Distance-scaled noise model:
+  //   xyStdDev = COEFFICIENT * avgTagDistance²  (multi-tag divides by tagCount)
   // Multi-tag examples (COEFFICIENT = 0.005):
-  //   3m / 4 tags → 0.011m   (close, very trusted)
-  //   7m / 2 tags → 0.123m   (max detection range, appropriately skeptical)
-  //  14.7m/ 2 tags → 0.540m  (observed field scenario, was incorrectly flat 0.3m)
-  public static final double MULTI_TAG_XY_STD_DEV_COEFFICIENT = 0.04; // TODO: tune on real robot
+  //   3m / 4 tags → 0.011m   (close, nearly fully trusted)
+  //   4m / 2 tags → 0.040m   (typical, highly trusted)
+  //   7m / 2 tags → 0.123m   (max range, moderately trusted)
+  public static final double MULTI_TAG_XY_STD_DEV_COEFFICIENT = 0.005;
   // Single-tag: higher coefficient — noisier and more ambiguous solve.
-  public static final double SINGLE_TAG_XY_STD_DEV_COEFFICIENT = 0.15; // TODO: tune on real robot
-  // Never trust vision for heading — Pigeon 2 gyro is far more accurate.
-  public static final double VISION_THETA_STD_DEV = 9999.0;
+  public static final double SINGLE_TAG_XY_STD_DEV_COEFFICIENT = 0.02;
+  // Heading trust: multi-tag uses distance-based formula; single-tag fully distrusts vision yaw.
+  // Pigeon 2 gyro is far more accurate for heading; vision yaw is only a mild correction at range.
+  public static final double MULTI_TAG_ROT_STD_DEV_COEFFICIENT = 0.01;
+  public static final double VISION_THETA_STD_DEV = 9999.0; // single-tag: reject heading
   // Clamp avgTagDistance before applying formula to prevent absurd values.
   // Matches MAX_DETECTION_DISTANCE_METERS so real and sim behavior are consistent.
   public static final double MAX_TAG_DISTANCE_FOR_STD_DEV = 7.0; // meters
+
+  // Index of the back-facing camera in the ios/inputs arrays.
+  // During shooting the back limelight faces the hub and is evaluated with the yaw-rate
+  // filter bypassed so it can reseed even while the heading PID is still converging.
+  public static final int BACK_CAMERA_INDEX = 3;
 
   // Simulation: FOV and max detection range.
   // LL3A spec: 68.8 H × 49.7 V. LL3 is slightly wider but close enough for sim.

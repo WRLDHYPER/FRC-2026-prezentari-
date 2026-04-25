@@ -2,8 +2,6 @@ package frc.robot.subsystems.intake;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.IntakeConstants;
-import org.littletonrobotics.junction.AutoLogOutput;
-import org.littletonrobotics.junction.Logger;
 
 /** Intake subsystem with a pivoting arm (TalonFX + FusedCANcoder) and a roller (TalonFX). */
 public class Intake extends SubsystemBase {
@@ -17,15 +15,15 @@ public class Intake extends SubsystemBase {
     INTAKING,
     /** Pivot at deployed position (0.0 rot), roller stopped. */
     DEPLOYED_IDLE,
-    /** Pivot moving back to stowed position, roller stopped. */
+    /** Pivot moving back to stowed position, roller running to push fuel into feeder. */
     RETRACTING,
     /** Pivot moving to partial stow position (0.16 rot), roller stopped. */
     PARTIAL_STOWING,
     /** Pivot at partial stow position (0.16 rot), roller stopped. */
     PARTIAL_STOWED,
     /**
-     * Pivot slowly stepping toward partial stow position at a controlled rate, roller stopped. Used
-     * during shooting to avoid jamming fuel.
+     * Pivot slowly stepping toward partial stow position at a controlled rate, roller running to
+     * feed fuel smoothly. Used during shooting to avoid jamming fuel.
      */
     SLOW_PARTIAL_STOWING
   }
@@ -43,7 +41,7 @@ public class Intake extends SubsystemBase {
   @Override
   public void periodic() {
     io.updateInputs(inputs);
-    Logger.processInputs("Intake", inputs);
+    // Logger.processInputs("Intake", inputs);
 
     switch (state) {
       case STOWED:
@@ -71,7 +69,7 @@ public class Intake extends SubsystemBase {
 
       case RETRACTING:
         io.setPivotPosition(IntakeConstants.PIVOT_STOWED_ROTATIONS);
-        io.setRollerVoltage(0.0);
+        io.setRollerVoltage(IntakeConstants.ROLLER_INTAKE_VOLTS);
         if (isPivotNear(IntakeConstants.PIVOT_STOWED_ROTATIONS)) {
           state = IntakeState.STOWED;
         }
@@ -91,7 +89,7 @@ public class Intake extends SubsystemBase {
         break;
 
       case SLOW_PARTIAL_STOWING:
-        io.setRollerVoltage(0.0);
+        io.setRollerVoltage(IntakeConstants.ROLLER_INTAKE_VOLTS);
         slowRetractTarget =
             Math.min(
                 slowRetractTarget + IntakeConstants.SLOW_PARTIAL_STOW_RATE_ROT_PER_S * 0.02,
@@ -172,12 +170,27 @@ public class Intake extends SubsystemBase {
     return state == IntakeState.INTAKING || state == IntakeState.DEPLOYED_IDLE;
   }
 
-  @AutoLogOutput(key = "Intake/PivotPositionRotations")
+  // @AutoLogOutput(key = "Intake/PivotPositionRotations")
   public double getPivotPosition() {
     return inputs.pivotPositionRotations;
   }
 
-  @AutoLogOutput(key = "Intake/State")
+  /** Returns the number of fuel pieces held inside the robot (sim only; always 0 on real robot). */
+  public int getGamePieceCount() {
+    return inputs.gamePieceCount;
+  }
+
+  /** Returns pieces in the intake mechanism not yet transferred to the hopper (sim only). */
+  public int getIntakeBufferCount() {
+    return inputs.intakeBufferCount;
+  }
+
+  /** Resets all sim fuel state to zero. Call after field reset to prevent ghost pieces. */
+  public void resetFuelState() {
+    io.resetFuelState();
+  }
+
+  // @AutoLogOutput(key = "Intake/State")
   public String getStateString() {
     return state.toString();
   }

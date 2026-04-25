@@ -1,6 +1,7 @@
 package frc.robot;
 
 import com.pathplanner.lib.auto.AutoBuilder;
+import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -74,6 +75,13 @@ public class RobotContainer {
   // so the hopper smoothly follows the intake during first deployment, then stays extended.
   private double hopperExtendProgress = 0.0;
 
+  // Pre-allocated visualization arrays — avoids allocating new Pose3d[] every 20 ms.
+  private static final Pose3d[] ZEROED_COMPONENT_POSES = {new Pose3d(), new Pose3d(), new Pose3d()};
+  private final Pose3d[] finalComponentPoses = new Pose3d[3];
+
+  // Stored so Vision can poll isScheduled() for its shoot-reseed logic.
+  private ShootCommand shootCommand = null;
+
   // Controller
   private final CommandPS5Controller controller = new CommandPS5Controller(0);
 
@@ -100,6 +108,7 @@ public class RobotContainer {
         vision =
             new Vision(
                 drive,
+                () -> shootCommand != null && shootCommand.isScheduled(),
                 cameraTransforms(),
                 new VisionIOLimelight("limelight-left"),
                 new VisionIOLimelight("limelight-right"),
@@ -139,6 +148,7 @@ public class RobotContainer {
         vision =
             new Vision(
                 drive,
+                () -> shootCommand != null && shootCommand.isScheduled(),
                 cameraTransforms(),
                 new VisionIOSim(
                     driveSimulation::getSimulatedDriveTrainPose,
@@ -177,7 +187,7 @@ public class RobotContainer {
 
     // Set up auto routines
     autoChooser =
-        new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser("TunePP"));
+        new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser("None"));
 
     // Set up SysId routines
     autoChooser.addOption(
@@ -199,13 +209,28 @@ public class RobotContainer {
   }
 
   private void configureButtonBindings() {
-    // Default command, normal field-relative drive
+    // Default command, normal field-relative drive (rotation capped at 70%)
     drive.setDefaultCommand(
         DriveCommands.joystickDrive(
             drive,
             () -> -controller.getLeftY(),
             () -> -controller.getLeftX(),
-            () -> -controller.getRightX()));
+            () -> -controller.getRightX() * 0.7));
+
+    // R1: heading lock to nearest cardinal parallel to field walls (0° or 180°), XY still active
+    controller
+        .R1()
+        .whileTrue(
+            DriveCommands.joystickDriveAtAngle(
+                drive,
+                () -> -controller.getLeftY(),
+                () -> -controller.getLeftX(),
+                () -> {
+                  double cur = drive.getRotation().getRadians();
+                  double distTo0 = Math.abs(MathUtil.angleModulus(cur));
+                  double distTo180 = Math.abs(MathUtil.angleModulus(cur - Math.PI));
+                  return distTo0 <= distTo180 ? Rotation2d.kZero : new Rotation2d(Math.PI);
+                }));
 
     // Intake controls
     // Deploy intake and start roller
@@ -224,20 +249,20 @@ public class RobotContainer {
     controller.povDown().onTrue(Commands.runOnce(shooter::stop, shooter));
     controller.povDown().onTrue(Commands.runOnce(() -> hood.setAngle(0.0), hood));
 
-    // Shoot: autoaim to hub, velocity-controlled shooter, run feeder while R1 is held
-    // XY translation remains active via left joystick; heading locks to hub
-    controller
-        .L1()
-        .whileTrue(
-            new ShootCommand(
-                drive,
-                shooter,
-                hood,
-                feeder,
-                rollerFloor,
-                intake,
-                () -> -controller.getLeftY(),
-                () -> -controller.getLeftX()));
+    // Shoot: autoaim to hub, velocity-controlled shooter, run feeder while L1 is held
+    // XY translation remains active via left joystick; heading locks to hub.
+    // shootCommand is stored so Vision can poll isScheduled() for its shoot-reseed path.
+    shootCommand =
+        new ShootCommand(
+            drive,
+            shooter,
+            hood,
+            feeder,
+            rollerFloor,
+            intake,
+            () -> -controller.getLeftY(),
+            () -> -controller.getLeftX());
+    controller.L1().whileTrue(shootCommand);
 
     // Rumble controller for 0.3s when a shift is about to end (≤5s remaining in current shift)
     new Trigger(
@@ -295,23 +320,38 @@ public class RobotContainer {
     // Component 2: Hood — 0 rot = 0°, 1.4 rot = 32° physical angle
     double hoodAngleRad = -hood.getPosition() * (32.0 / 1.4) * Math.PI / 180.0;
 
-    Logger.recordOutput(
-        "ZeroedComponentPoses", new Pose3d[] {new Pose3d(), new Pose3d(), new Pose3d()});
-    Logger.recordOutput(
-        "FinalComponentPoses",
-        new Pose3d[] {
-          new Pose3d(0.281, 0.0, 0.195, new Rotation3d(0.0, intakeAngleRad, 0.0)),
-          new Pose3d(0.159 + hopperOffsetX, 0.0, 0.395, new Rotation3d()),
-          new Pose3d(-0.283, 0.0, 0.485, new Rotation3d(0.0, hoodAngleRad, 0.0))
-        });
+    Logger.recordOutput("ZeroedComponentPoses", ZEROED_COMPONENT_POSES);
+    finalComponentPoses[0] =
+        new Pose3d(0.281, 0.0, 0.195, new Rotation3d(0.0, intakeAngleRad, 0.0));
+    finalComponentPoses[1] = new Pose3d(0.159 + hopperOffsetX, 0.0, 0.395, new Rotation3d());
+    finalComponentPoses[2] = new Pose3d(-0.283, 0.0, 0.485, new Rotation3d(0.0, hoodAngleRad, 0.0));
+    Logger.recordOutput("FinalComponentPoses", finalComponentPoses);
   }
 
   /** Called each simulation period to log physics ground truth for AdvantageScope. */
   public void updateSimulation() {
     if (driveSimulation == null) return;
     Logger.recordOutput("MapleSimRobotPose", driveSimulation.getSimulatedDriveTrainPose());
+    // Fuel accounting logs for debugging conservation.
+    // ArenaFuelCount = real static field pieces + in-flight projectiles + ~48 outpost virtual.
+    // FuelInAir = in-flight projectiles only (subset of ArenaFuelCount).
+    // IntakeBuffer = pieces contacted by intake but not yet transferred to robot hopper.
+    // Conservation: (ArenaFuelCount - FuelInAir) + RobotFuelCount + IntakeBuffer ≈ 192 (constant).
     Logger.recordOutput(
         "MapleSimFuelPositions", SimulatedArena.getInstance().getGamePiecesArrayByType("Fuel"));
+    Logger.recordOutput(
+        "Sim/ArenaFuelCount", SimulatedArena.getInstance().getGamePiecesArrayByType("Fuel").length);
+    Logger.recordOutput("Sim/FuelInAir", SimulatedArena.getInstance().gamePieceLaunched().size());
+    Logger.recordOutput("Sim/RobotFuelCount", intake.getGamePieceCount());
+    Logger.recordOutput("Sim/IntakeBuffer", intake.getIntakeBufferCount());
+  }
+
+  /**
+   * Resets all sim-side fuel state after a field reset. Clears the intake simulation's ghost-piece
+   * buffer so stale pieces from the previous run don't inflate conservation counts.
+   */
+  public void resetSimState() {
+    intake.resetFuelState();
   }
 
   /** Returns the autonomous command selected on the dashboard. */

@@ -112,17 +112,22 @@ public class VisionIOSim implements VisionIO {
     // Reconstruct robot pose from camera pose (inverse of the forward transform)
     Pose3d estimatedRobotPose = cameraPose.transformBy(robotToCamera.inverse());
 
-    // Scale noise by average tag distance
-    double avgDist =
-        visible.stream()
-            .mapToDouble(t -> cameraPose.getTranslation().getDistance(t.pose.getTranslation()))
-            .average()
-            .orElse(1.0);
+    // Scale noise by average tag distance — use a plain loop to avoid Stream allocation.
+    double totalDist = 0.0;
+    for (int j = 0; j < visible.size(); j++) {
+      totalDist += cameraPose.getTranslation().getDistance(visible.get(j).pose.getTranslation());
+    }
+    double avgDist = totalDist / visible.size();
     double xySigma = XY_NOISE_M_PER_M * avgDist;
+
+    Pose3d[] visiblePoses = new Pose3d[visible.size()];
+    for (int j = 0; j < visible.size(); j++) {
+      visiblePoses[j] = visible.get(j).pose;
+    }
 
     inputs.connected = true;
     inputs.hasTarget = true;
-    inputs.visibleTagPoses = visible.stream().map(t -> t.pose).toArray(Pose3d[]::new);
+    inputs.visibleTagPoses = visiblePoses;
     inputs.poseX = estimatedRobotPose.getX() + random.nextGaussian() * xySigma;
     inputs.poseY = estimatedRobotPose.getY() + random.nextGaussian() * xySigma;
     inputs.poseYawDegrees =
@@ -131,6 +136,7 @@ public class VisionIOSim implements VisionIO {
     inputs.tagCount = visible.size();
     inputs.avgTagDistance = avgDist;
     inputs.tagAmbiguity = 0.0; // unambiguous in sim
+    inputs.worstTagAmbiguity = 0.0;
     inputs.latencySeconds = LATENCY_SECONDS;
     inputs.captureTimestamp = Timer.getFPGATimestamp() - LATENCY_SECONDS;
   }

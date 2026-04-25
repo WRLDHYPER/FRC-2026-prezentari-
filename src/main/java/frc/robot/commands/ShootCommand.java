@@ -37,6 +37,8 @@ public class ShootCommand extends Command {
   }
 
   private static final double DEADBAND = 0.1;
+  // Cached Rotation2d for π — avoids allocating a new object each execute() cycle.
+  private static final Rotation2d ROT_PI = new Rotation2d(Math.PI);
 
   private final Drive drive;
   private final Shooter shooter;
@@ -118,9 +120,7 @@ public class ShootCommand extends Command {
     double dy = target.getY() - pose.getY();
     double distance = Math.hypot(dx, dy);
 
-    currentTargetHeading =
-        new Rotation2d(dx, dy)
-            .plus(Rotation2d.fromRadians(ShootComConstants.SHOOTER_HEADING_OFFSET_RADIANS));
+    currentTargetHeading = new Rotation2d(dx, dy).plus(ROT_PI);
 
     // Always spin up shooter and position hood
     shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distance));
@@ -157,7 +157,7 @@ public class ShootCommand extends Command {
       drive.runVelocity(
           ChassisSpeeds.fromFieldRelativeSpeeds(
               new ChassisSpeeds(0, 0, omega),
-              isFlipped ? drive.getRotation().plus(new Rotation2d(Math.PI)) : drive.getRotation()));
+              isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
     } else {
       // XY translation with heading locked to target
       double linearMagnitude = MathUtil.applyDeadband(Math.hypot(rawX, rawY), DEADBAND);
@@ -175,7 +175,7 @@ public class ShootCommand extends Command {
                   linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
                   linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
                   omega),
-              isFlipped ? drive.getRotation().plus(new Rotation2d(Math.PI)) : drive.getRotation()));
+              isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
     }
   }
 

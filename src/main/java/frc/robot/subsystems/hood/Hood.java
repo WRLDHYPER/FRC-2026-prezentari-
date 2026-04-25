@@ -2,8 +2,6 @@ package frc.robot.subsystems.hood;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.HoodConstants;
-import org.littletonrobotics.junction.AutoLogOutput;
-import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
 
 /** Hood subsystem, adjusts shot angle via a TalonFX-driven sector gear (3:1). */
@@ -25,7 +23,7 @@ public class Hood extends SubsystemBase {
   @Override
   public void periodic() {
     io.updateInputs(inputs);
-    Logger.processInputs("Hood", inputs);
+    // Logger.processInputs("Hood", inputs);
   }
 
   /** Move the hood to the given angle in mechanism rotations. */
@@ -52,12 +50,12 @@ public class Hood extends SubsystemBase {
     setAngle(0.0);
   }
 
-  @AutoLogOutput(key = "Hood/PositionRotations")
+  // @AutoLogOutput(key = "Hood/PositionRotations")
   public double getPosition() {
     return inputs.positionRotations;
   }
 
-  @AutoLogOutput(key = "Hood/AtGoal")
+  // @AutoLogOutput(key = "Hood/AtGoal")
   public boolean atGoal() {
     return Math.abs(inputs.positionRotations - targetPositionRotations)
         < HoodConstants.AT_GOAL_TOLERANCE_ROTATIONS;

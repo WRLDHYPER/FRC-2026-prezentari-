@@ -22,7 +22,7 @@ public class Robot extends LoggedRobot {
 
   public Robot() {
     // Setup 3A Limelights
-    LimelightHelpers.setupPortForwardingUSB(1); // limelight-left
+    LimelightHelpers.setupPortForwardingUSB(5); // limelight-left
     LimelightHelpers.setupPortForwardingUSB(3); // limelight-right
     LimelightHelpers.setupPortForwardingUSB(4); // limelight-front
 
@@ -94,6 +94,7 @@ public class Robot extends LoggedRobot {
   public void disabledInit() {
     if (Constants.currentMode == Mode.SIM) {
       SimulatedArena.getInstance().resetFieldForAuto();
+      robotContainer.resetSimState();
     }
   }
 

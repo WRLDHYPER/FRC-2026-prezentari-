@@ -33,6 +33,9 @@ public class VisionIOLimelight implements VisionIO {
   // ambiguity]
   private static final int RAW_FIDUCIALS_STRIDE = 7;
 
+  // Reused default — avoids allocating a new double[] on every NT get() call.
+  private static final double[] EMPTY_DOUBLE_ARRAY = {};
+
   private final String name;
   private final NetworkTable table;
 
@@ -44,6 +47,11 @@ public class VisionIOLimelight implements VisionIO {
 
   // NT entry for sending robot orientation to Limelight (required for MegaTag2)
   private final DoubleArrayEntry orientationEntry;
+
+  // Reused orientation buffer — avoids allocating a new double[6] every setRobotOrientation call.
+  private final double[] orientationBuf = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  // Reused tag pose list — cleared and repopulated each updateInputs call.
+  private final List<Pose3d> tagPosesBuf = new ArrayList<>();
 
   public VisionIOLimelight(String name) {
     this.name = name;
@@ -59,7 +67,7 @@ public class VisionIOLimelight implements VisionIO {
 
   @Override
   public void updateInputs(VisionIOInputs inputs) {
-    double[] botpose = botposeEntry.get(new double[] {});
+    double[] botpose = botposeEntry.get(EMPTY_DOUBLE_ARRAY);
     double tv = tvEntry.get(0.0);
 
     inputs.hasTarget = tv > 0.5;
@@ -93,23 +101,35 @@ public class VisionIOLimelight implements VisionIO {
       inputs.captureTimestamp = Timer.getFPGATimestamp();
     }
 
-    // Resolve visible tag poses from rawfiducials for ray visualization
-    inputs.visibleTagPoses = new Pose3d[0];
-    if (FIELD_LAYOUT != null) {
-      double[] raw = rawFiducialsEntry.get(new double[] {});
-      List<Pose3d> tagPoses = new ArrayList<>();
-      for (int i = 0; i + RAW_FIDUCIALS_STRIDE <= raw.length; i += RAW_FIDUCIALS_STRIDE) {
+    // Parse rawfiducials: [id, txnc, tync, ta, distCam, distRobot, ambiguity] per tag.
+    // Compute worst-case (max) ambiguity and resolve tag poses for visualization.
+    double[] raw = rawFiducialsEntry.get(EMPTY_DOUBLE_ARRAY);
+    double worstAmbiguity = 0.0;
+    tagPosesBuf.clear();
+    for (int i = 0; i + RAW_FIDUCIALS_STRIDE <= raw.length; i += RAW_FIDUCIALS_STRIDE) {
+      worstAmbiguity = Math.max(worstAmbiguity, raw[i + 6]); // index 6 = ambiguity
+      if (FIELD_LAYOUT != null) {
         int id = (int) raw[i];
-        FIELD_LAYOUT.getTagPose(id).ifPresent(tagPoses::add);
+        FIELD_LAYOUT.getTagPose(id).ifPresent(tagPosesBuf::add);
       }
-      inputs.visibleTagPoses = tagPoses.toArray(new Pose3d[0]);
     }
+    inputs.worstTagAmbiguity = worstAmbiguity;
+    inputs.visibleTagPoses =
+        FIELD_LAYOUT != null ? tagPosesBuf.toArray(new Pose3d[tagPosesBuf.size()]) : new Pose3d[0];
   }
 
   @Override
-  public void setRobotOrientation(double yawDegrees, double yawRateDegPerSec) {
+  public void setRobotOrientation(
+      double yawDegrees, double yawRateDegPerSec, double pitchDegrees, double rollDegrees) {
     // MegaTag2 requires robot orientation: [yaw, yawRate, pitch, pitchRate, roll, rollRate]
-    orientationEntry.set(new double[] {yawDegrees, yawRateDegPerSec, 0.0, 0.0, 0.0, 0.0});
+    // Sending real pitch and roll lets MegaTag2 compensate for camera tilt on ramps/bumps.
+    orientationBuf[0] = yawDegrees;
+    orientationBuf[1] = yawRateDegPerSec;
+    orientationBuf[2] = pitchDegrees;
+    // orientationBuf[3] = pitchRate (leave 0 — not available from Pigeon2 simple read)
+    orientationBuf[4] = rollDegrees;
+    // orientationBuf[5] = rollRate (leave 0)
+    orientationEntry.set(orientationBuf);
   }
 
   public String getName() {

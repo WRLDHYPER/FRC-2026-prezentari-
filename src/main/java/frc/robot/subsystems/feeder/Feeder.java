@@ -2,8 +2,6 @@ package frc.robot.subsystems.feeder;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.FeederConstants;
-import org.littletonrobotics.junction.AutoLogOutput;
-import org.littletonrobotics.junction.Logger;
 
 /** Series of interconnected tubes feeding game pieces into the shooter. */
 public class Feeder extends SubsystemBase {
@@ -17,7 +15,7 @@ public class Feeder extends SubsystemBase {
   @Override
   public void periodic() {
     io.updateInputs(inputs);
-    Logger.processInputs("Feeder", inputs);
+    // Logger.processInputs("Feeder", inputs);
   }
 
   /** Run the feeder forward at the configured voltage. */
@@ -30,7 +28,7 @@ public class Feeder extends SubsystemBase {
     io.setVoltage(0.0);
   }
 
-  @AutoLogOutput(key = "Feeder/VelocityRotPerSec")
+  // @AutoLogOutput(key = "Feeder/VelocityRotPerSec")
   public double getVelocity() {
     return inputs.velocityRotPerSec;
   }

@@ -9,7 +9,6 @@ import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
-import org.littletonrobotics.junction.Logger;
 
 public class Module {
   private final ModuleIO io;
@@ -22,7 +21,11 @@ public class Module {
   private final Alert driveDisconnectedAlert;
   private final Alert turnDisconnectedAlert;
   private final Alert turnEncoderDisconnectedAlert;
-  private SwerveModulePosition[] odometryPositions = new SwerveModulePosition[] {};
+  // Pre-allocated to avoid per-sample GC pressure. 20 slots covers any realistic CAN burst:
+  // 100 Hz odometry × 20 ms normal loop = 2 samples/cycle; up to ~10 on a 100 ms overrun.
+  static final int MAX_ODOMETRY_SAMPLES = 20;
+  private final SwerveModulePosition[] odometryPositions =
+      new SwerveModulePosition[MAX_ODOMETRY_SAMPLES];
 
   public Module(
       ModuleIO io,
@@ -32,6 +35,9 @@ public class Module {
     this.io = io;
     this.index = index;
     this.constants = constants;
+    for (int i = 0; i < MAX_ODOMETRY_SAMPLES; i++) {
+      odometryPositions[i] = new SwerveModulePosition();
+    }
     driveDisconnectedAlert =
         new Alert(
             "Disconnected drive motor on module " + Integer.toString(index) + ".",
@@ -47,15 +53,14 @@ public class Module {
 
   public void periodic() {
     io.updateInputs(inputs);
-    Logger.processInputs("Drive/Module" + Integer.toString(index), inputs);
+    // Logger.processInputs("Drive/Module" + Integer.toString(index), inputs);
 
-    // Calculate positions for odometry
-    int sampleCount = inputs.odometryTimestamps.length; // All signals are sampled together
-    odometryPositions = new SwerveModulePosition[sampleCount];
+    // Calculate positions for odometry — mutate pre-allocated slots to avoid per-sample allocation.
+    int sampleCount = Math.min(inputs.odometryTimestamps.length, MAX_ODOMETRY_SAMPLES);
     for (int i = 0; i < sampleCount; i++) {
-      double positionMeters = inputs.odometryDrivePositionsRad[i] * constants.WheelRadius;
-      Rotation2d angle = inputs.odometryTurnPositions[i];
-      odometryPositions[i] = new SwerveModulePosition(positionMeters, angle);
+      odometryPositions[i].distanceMeters =
+          inputs.odometryDrivePositionsRad[i] * constants.WheelRadius;
+      odometryPositions[i].angle = inputs.odometryTurnPositions[i];
     }
 
     // Update alerts

@@ -33,6 +33,8 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.wpilibj.smartdashboard.Field2d;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
@@ -47,11 +49,9 @@ import java.util.function.Consumer;
 import org.ironmaple.simulation.drivesims.COTS;
 import org.ironmaple.simulation.drivesims.configs.DriveTrainSimulationConfig;
 import org.ironmaple.simulation.drivesims.configs.SwerveModuleSimulationConfig;
-import org.littletonrobotics.junction.AutoLogOutput;
-import org.littletonrobotics.junction.Logger;
 
 public class Drive extends SubsystemBase {
-  static final double ODOMETRY_FREQUENCY = 100.0;
+  static final double ODOMETRY_FREQUENCY = 250.0;
   public static final double DRIVE_BASE_RADIUS =
       Math.max(
           Math.max(
@@ -62,9 +62,9 @@ public class Drive extends SubsystemBase {
               Math.hypot(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY)));
 
   // PathPlanner config constants
-  private static final double ROBOT_MASS_KG = 53.0; // Measured
-  private static final double ROBOT_MOI = 5.65; // Estimated: (1/12)*53*(0.8²+0.8²) kg·m²
-  private static final double WHEEL_COF = 0.9; // Back-calculated from 77A slip current on carpet
+  private static final double ROBOT_MASS_KG = 58.0; // Measured
+  private static final double ROBOT_MOI = 6.0; // Estimated kg·m²
+  private static final double WHEEL_COF = 0.9;
   private static final RobotConfig PP_CONFIG =
       new RobotConfig(
           ROBOT_MASS_KG,
@@ -123,24 +123,35 @@ public class Drive extends SubsystemBase {
         new SwerveModulePosition(),
         new SwerveModulePosition()
       };
-  // Pre-allocated to avoid per-cycle GC pressure in the odometry update loop.
-  private final SwerveModulePosition[] odometryModulePositions =
-      new SwerveModulePosition[] {
-        new SwerveModulePosition(),
-        new SwerveModulePosition(),
-        new SwerveModulePosition(),
-        new SwerveModulePosition()
-      };
-  // Tight process noise: swerve odometry drifts ~3mm per 20ms step, not the WPILib default 100mm.
-  // Keeping Q small keeps the steady-state Kalman gain low, so frequent vision measurements
-  // produce barely-visible corrections while still accumulating to correct slow drift over time.
+  // Pre-allocated to avoid per-sample GC pressure in the odometry update loop.
+  private final SwerveModulePosition[] odometryModulePositions = {
+    new SwerveModulePosition(),
+    new SwerveModulePosition(),
+    new SwerveModulePosition(),
+    new SwerveModulePosition()
+  };
+  private final SwerveModulePosition[] moduleDeltas = {
+    new SwerveModulePosition(),
+    new SwerveModulePosition(),
+    new SwerveModulePosition(),
+    new SwerveModulePosition()
+  };
+  private final SwerveModuleState[] moduleStatesBuffer = {
+    new SwerveModuleState(),
+    new SwerveModuleState(),
+    new SwerveModuleState(),
+    new SwerveModuleState()
+  };
+  // Process noise: reflects real swerve wheel odometry drift under load and speed.
+  // XY at 0.1m admits significant odometry uncertainty, biasing the Kalman filter toward vision.
+  // Heading stays tight (0.001 rad) since Pigeon 2 gyro is very reliable.
   private SwerveDrivePoseEstimator poseEstimator =
       new SwerveDrivePoseEstimator(
           kinematics,
           rawGyroRotation,
           lastModulePositions,
           Pose2d.kZero,
-          VecBuilder.fill(0.003, 0.003, 0.001), // state stddevs (odometry process noise)
+          VecBuilder.fill(0.1, 0.1, 0.001), // state stddevs (odometry process noise)
           VecBuilder.fill(0.9, 0.9, 0.9)); // vision default (overridden per addVisionMeasurement)
 
   // Targeted NT4 publishers for dashboard (REAL mode only — replaces NT4Publisher overhead)
@@ -153,7 +164,9 @@ public class Drive extends SubsystemBase {
   private final StructPublisher<Pose2d> ntTrajectorySetpoint;
   private SwerveModuleState[] lastSetpointStates = new SwerveModuleState[] {};
 
-  @AutoLogOutput(key = "SwerveStates/SetpointsOptimized")
+  private final Field2d field2d = new Field2d();
+
+  // @AutoLogOutput(key = "SwerveStates/SetpointsOptimized")
   private SwerveModuleState[] setpointsOptimized = new SwerveModuleState[] {};
 
   public Drive(
@@ -169,6 +182,8 @@ public class Drive extends SubsystemBase {
     modules[1] = new Module(frModuleIO, 1, TunerConstants.FrontRight);
     modules[2] = new Module(blModuleIO, 2, TunerConstants.BackLeft);
     modules[3] = new Module(brModuleIO, 3, TunerConstants.BackRight);
+
+    SmartDashboard.putData("Field", field2d);
 
     // Usage reporting for swerve template
     HAL.report(tResourceType.kResourceType_RobotDrive, tInstances.kRobotDriveSwerve_AdvantageKit);
@@ -216,12 +231,12 @@ public class Drive extends SubsystemBase {
     PathPlannerLogging.setLogActivePathCallback(
         (activePath) -> {
           Pose2d[] path = activePath.toArray(new Pose2d[0]);
-          Logger.recordOutput("Odometry/Trajectory", path);
+          // Logger.recordOutput("Odometry/Trajectory", path);
           if (ntTrajectory != null) ntTrajectory.set(path);
         });
     PathPlannerLogging.setLogTargetPoseCallback(
         (targetPose) -> {
-          Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
+          // Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
           if (ntTrajectorySetpoint != null) ntTrajectorySetpoint.set(targetPose);
         });
 
@@ -232,7 +247,9 @@ public class Drive extends SubsystemBase {
                 null,
                 null,
                 null,
-                (state) -> Logger.recordOutput("Drive/SysIdState", state.toString())),
+                (state) -> {
+                  /* Logger.recordOutput("Drive/SysIdState", state.toString()); */
+                }),
             new SysIdRoutine.Mechanism(
                 (voltage) -> runCharacterization(voltage.in(Volts)), null, this));
   }
@@ -241,7 +258,7 @@ public class Drive extends SubsystemBase {
   public void periodic() {
     odometryLock.lock(); // Prevents odometry updates while reading data
     gyroIO.updateInputs(gyroInputs);
-    Logger.processInputs("Drive/Gyro", gyroInputs);
+    // Logger.processInputs("Drive/Gyro", gyroInputs);
     for (var module : modules) {
       module.periodic();
     }
@@ -255,25 +272,26 @@ public class Drive extends SubsystemBase {
     }
 
     if (DriverStation.isDisabled()) {
-      Logger.recordOutput("SwerveStates/Setpoints", new SwerveModuleState[] {});
+      // Logger.recordOutput("SwerveStates/Setpoints", new SwerveModuleState[] {});
       lastSetpointStates = new SwerveModuleState[] {};
       setpointsOptimized = new SwerveModuleState[] {};
     }
 
-    // Update odometry
+    // Update odometry — cap to module buffer size to avoid AIOOBE on CAN bursts.
     double[] sampleTimestamps = modules[0].getOdometryTimestamps();
-    int sampleCount = sampleTimestamps.length;
+    int sampleCount = Math.min(sampleTimestamps.length, Module.MAX_ODOMETRY_SAMPLES);
     for (int i = 0; i < sampleCount; i++) {
-      // Reuse pre-allocated array to avoid per-sample GC pressure.
-      SwerveModulePosition[] moduleDeltas = new SwerveModulePosition[4];
+      // Copy values into pre-allocated buffers — avoids per-sample allocation and prevents
+      // lastModulePositions from aliasing the module's mutable position buffer.
       for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
-        odometryModulePositions[moduleIndex] = modules[moduleIndex].getOdometryPositions()[i];
-        moduleDeltas[moduleIndex] =
-            new SwerveModulePosition(
-                odometryModulePositions[moduleIndex].distanceMeters
-                    - lastModulePositions[moduleIndex].distanceMeters,
-                odometryModulePositions[moduleIndex].angle);
-        lastModulePositions[moduleIndex] = odometryModulePositions[moduleIndex];
+        SwerveModulePosition src = modules[moduleIndex].getOdometryPositions()[i];
+        moduleDeltas[moduleIndex].distanceMeters =
+            src.distanceMeters - lastModulePositions[moduleIndex].distanceMeters;
+        moduleDeltas[moduleIndex].angle = src.angle;
+        odometryModulePositions[moduleIndex].distanceMeters = src.distanceMeters;
+        odometryModulePositions[moduleIndex].angle = src.angle;
+        lastModulePositions[moduleIndex].distanceMeters = src.distanceMeters;
+        lastModulePositions[moduleIndex].angle = src.angle;
       }
 
       // Update gyro angle
@@ -291,6 +309,8 @@ public class Drive extends SubsystemBase {
 
     // Update gyro alert
     gyroDisconnectedAlert.set(!gyroInputs.connected && Constants.currentMode != Mode.SIM);
+
+    field2d.setRobotPose(getPose());
 
     // Publish targeted dashboard data (REAL mode only)
     if (Constants.currentMode == Mode.REAL) {
@@ -313,8 +333,8 @@ public class Drive extends SubsystemBase {
     SwerveDriveKinematics.desaturateWheelSpeeds(setpointStates, TunerConstants.kSpeedAt12Volts);
 
     // Log unoptimized setpoints and setpoint speeds
-    Logger.recordOutput("SwerveStates/Setpoints", setpointStates);
-    Logger.recordOutput("SwerveChassisSpeeds/Setpoints", discreteSpeeds);
+    // Logger.recordOutput("SwerveStates/Setpoints", setpointStates);
+    // Logger.recordOutput("SwerveChassisSpeeds/Setpoints", discreteSpeeds);
     if (ntChassisSpeedsSetpoints != null) ntChassisSpeedsSetpoints.set(discreteSpeeds);
     lastSetpointStates = setpointStates.clone();
 
@@ -360,13 +380,13 @@ public class Drive extends SubsystemBase {
   }
 
   /** Returns the module states (turn angles and drive velocities) for all of the modules. */
-  @AutoLogOutput(key = "SwerveStates/Measured")
+  // @AutoLogOutput(key = "SwerveStates/Measured")
   private SwerveModuleState[] getModuleStates() {
-    SwerveModuleState[] states = new SwerveModuleState[4];
     for (int i = 0; i < 4; i++) {
-      states[i] = modules[i].getState();
+      moduleStatesBuffer[i].speedMetersPerSecond = modules[i].getVelocityMetersPerSec();
+      moduleStatesBuffer[i].angle = modules[i].getAngle();
     }
-    return states;
+    return moduleStatesBuffer;
   }
 
   /** Returns the module positions (turn angles and drive positions) for all of the modules. */
@@ -379,7 +399,7 @@ public class Drive extends SubsystemBase {
   }
 
   /** Returns the measured chassis speeds of the robot. */
-  @AutoLogOutput(key = "SwerveChassisSpeeds/Measured")
+  // @AutoLogOutput(key = "SwerveChassisSpeeds/Measured")
   public ChassisSpeeds getChassisSpeeds() {
     return kinematics.toChassisSpeeds(getModuleStates());
   }
@@ -408,7 +428,7 @@ public class Drive extends SubsystemBase {
   }
 
   /** Returns the current odometry pose. */
-  @AutoLogOutput(key = "Odometry/Robot")
+  // @AutoLogOutput(key = "Odometry/Robot")
   public Pose2d getPose() {
     return poseEstimator.getEstimatedPosition();
   }
@@ -416,6 +436,16 @@ public class Drive extends SubsystemBase {
   /** Returns the current odometry rotation. */
   public Rotation2d getRotation() {
     return getPose().getRotation();
+  }
+
+  /** Returns the gyro pitch in degrees (positive = nose up). Used for Limelight MegaTag2. */
+  public double getGyroPitchDegrees() {
+    return gyroInputs.pitchDegrees;
+  }
+
+  /** Returns the gyro roll in degrees (positive = left side up). Used for Limelight MegaTag2. */
+  public double getGyroRollDegrees() {
+    return gyroInputs.rollDegrees;
   }
 
   /** Resets the current odometry pose. Also syncs the maple-sim physics world in SIM mode. */

@@ -31,7 +31,7 @@ public class ShooterIOSim implements ShooterIO {
   private static final double MIN_LAUNCH_SPEED_MPS = 3.0;
   /** Minimum shooter speed (RPS) before the shooter is considered active. */
   private static final double MIN_SHOOTER_RPS = 5.0;
-  /** Seconds between volleys. */
+  /** Seconds between shots. One piece fired per shot, matching real single-drum behavior. */
   private static final double SHOT_COOLDOWN_SECONDS = 0.15;
   /** Shooter exit height above ground (m). */
   private static final double LAUNCH_HEIGHT_METERS = 0.52;
@@ -54,15 +54,10 @@ public class ShooterIOSim implements ShooterIO {
   private static final double SHOOTER_OFFSET_X = 0.2;
   /** Y offsets (in robot frame) for the 4 exit points across the 0.61 m shooter width. */
   private static final double[] SHOOTER_Y_OFFSETS = {-0.23, -0.077, 0.077, 0.23};
-  /** Minimum and maximum fuel pieces fired per volley (inclusive). */
-  private static final int VOLLEY_MIN = 2;
-
+  /** Minimum pieces fired per volley (inclusive). */
+  private static final int VOLLEY_MIN = 1;
+  /** Maximum pieces fired per volley — matches the 4 physical exit points on the drum. */
   private static final int VOLLEY_MAX = 4;
-  /**
-   * Maximum fuel pieces on the field at once. Matches the arena's initial spawn count so the field
-   * never grows beyond its starting state. Hub scoring removes pieces, making room for new shots.
-   */
-  private static final int MAX_FIELD_FUEL_CAP = 192;
 
   // kV for 4x Kraken X60 FOC (the motor model used by this sim): 12 V / 97 RPS free speed
   private static final double SIM_KV_VOLTS_PER_RPS = 12.0 / 97.0;
@@ -118,8 +113,15 @@ public class ShooterIOSim implements ShooterIO {
 
     shotCooldownTimer += 0.02;
 
-    // Attempt to score only when explicitly enabled (robot aimed + feeder running), shooter
-    // spinning, cooldown elapsed, and robot has fuel
+    // Debug logging: fuel accounting across the robot boundary
+    int fuelInAir = SimulatedArena.getInstance().gamePieceLaunched().size();
+    Logger.recordOutput("ShooterSim/FuelInAir", fuelInAir);
+    Logger.recordOutput("ShooterSim/FuelOnRobot", fuelCount.getAsInt());
+    Logger.recordOutput("ShooterSim/FiringEnabled", firingEnabled);
+    Logger.recordOutput(
+        "ShooterSim/CooldownRemainingSec",
+        Math.max(0.0, SHOT_COOLDOWN_SECONDS - shotCooldownTimer));
+
     if (firingEnabled
         && robotPoseSupplier != null
         && inputs.velocityRotPerSec >= MIN_SHOOTER_RPS
@@ -129,7 +131,6 @@ public class ShooterIOSim implements ShooterIO {
       int volley = ThreadLocalRandom.current().nextInt(VOLLEY_MIN, VOLLEY_MAX + 1);
       int toFire = Math.min(volley, fuelCount.getAsInt());
       int fired = consumeFuel.applyAsInt(toFire);
-
       if (fired > 0) {
         launchVolley(inputs.velocityRotPerSec, fired);
         shotCooldownTimer = 0.0;
@@ -137,12 +138,16 @@ public class ShooterIOSim implements ShooterIO {
     }
   }
 
+  /**
+   * Launches {@code count} fuel pieces as {@link RebuiltFuelOnFly} projectiles aimed at the hub.
+   *
+   * <p>Conservation note: {@link org.ironmaple.simulation.seasonspecific.rebuilt2026.RebuiltHub}
+   * automatically ejects one piece back to the field via {@code addPieceWithVariance} whenever a
+   * piece scores. Pieces that miss the hub land and become static field pieces via {@code
+   * enableBecomesGamePieceOnFieldAfterTouchGround}. No additional respawn logic is needed here —
+   * adding any would duplicate fuel in the simulation.
+   */
   private void launchVolley(double shooterRPS, int count) {
-    // If the field is already saturated with fuel, skip adding more projectiles to the physics
-    // world to prevent simulation slowdown
-    int currentFieldFuel = SimulatedArena.getInstance().getGamePiecesArrayByType("Fuel").length;
-    if (currentFieldFuel > MAX_FIELD_FUEL_CAP) return;
-
     Pose2d robotPose = robotPoseSupplier.get();
     // Shooter faces back: robot heading + 180°
     Rotation2d shooterFacing = robotPose.getRotation().plus(Rotation2d.fromDegrees(180));

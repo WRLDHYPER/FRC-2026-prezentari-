@@ -18,7 +18,7 @@ public class IntakeIOSim implements IntakeIO {
   private static final double PIVOT_TOTAL_GEAR_RATIO = 75.0; // 37.5 × 2
   private static final double PIVOT_MOI_KG_M2 = 0.002;
   private static final double ROLLER_MOI_KG_M2 = 0.001;
-  private static final int MAX_ROBOT_FUEL = 60;
+  private static final int MAX_ROBOT_FUEL = 70;
 
   private final DCMotorSim pivotSim;
   private final DCMotorSim rollerSim;
@@ -74,10 +74,13 @@ public class IntakeIOSim implements IntakeIO {
     pivotSim.update(0.02);
     rollerSim.update(0.02);
 
-    // Transfer all pieces held in the intake mechanism into the robot's hopper
-    while (robotFuelCount < MAX_ROBOT_FUEL && intakeSimulation.getGamePiecesAmount() > 0) {
-      intakeSimulation.obtainGamePieceFromIntake();
-      robotFuelCount++;
+    // Transfer pieces from intake mechanism only when the roller is actively running.
+    // Gating on voltage prevents hub-ejected pieces from being silently re-intaked while shooting.
+    if (rollerAppliedVolts > 0.5) {
+      while (robotFuelCount < MAX_ROBOT_FUEL && intakeSimulation.getGamePiecesAmount() > 0) {
+        intakeSimulation.obtainGamePieceFromIntake();
+        robotFuelCount++;
+      }
     }
 
     inputs.pivotConnected = true;
@@ -93,6 +96,7 @@ public class IntakeIOSim implements IntakeIO {
     inputs.rollerCurrentAmps = Math.abs(rollerSim.getCurrentDrawAmps());
 
     inputs.gamePieceCount = robotFuelCount;
+    inputs.intakeBufferCount = intakeSimulation.getGamePiecesAmount();
   }
 
   @Override
@@ -110,6 +114,12 @@ public class IntakeIOSim implements IntakeIO {
   @Override
   public void setRollerVoltage(double volts) {
     rollerAppliedVolts = volts;
+  }
+
+  @Override
+  public void resetFuelState() {
+    robotFuelCount = 0;
+    intakeSimulation.setGamePiecesCount(0);
   }
 
   /** Returns the number of fuel pieces currently held anywhere inside the robot. */

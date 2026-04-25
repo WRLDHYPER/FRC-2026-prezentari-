@@ -8,24 +8,24 @@
       },
       "prevControl": null,
       "nextControl": {
-        "x": 5.756587955583267,
-        "y": 2.253798061746948
+        "x": 5.136865379021648,
+        "y": 2.5
       },
       "isLocked": false,
       "linkedName": "A)1.StartAndSweep"
     },
     {
       "anchor": {
-        "x": 3.308819277108434,
+        "x": 2.8187021857923495,
         "y": 2.5
       },
       "prevControl": {
-        "x": 4.172108433734939,
-        "y": 2.7127469879518085
+        "x": 3.675346742421616,
+        "y": 2.5
       },
       "nextControl": null,
       "isLocked": false,
-      "linkedName": null
+      "linkedName": "A)2.CrossBump"
     }
   ],
   "rotationTargets": [],
@@ -42,12 +42,12 @@
   },
   "goalEndState": {
     "velocity": 0,
-    "rotation": 0.0
+    "rotation": -135.0
   },
   "reversed": false,
-  "folder": "A)TrenchRight",
+  "folder": null,
   "idealStartingState": {
-    "velocity": 0,
+    "velocity": 0.0,
     "rotation": -135.0
   },
   "useDefaultConstraints": true

@@ -25,7 +25,7 @@
       },
       "nextControl": null,
       "isLocked": false,
-      "linkedName": null
+      "linkedName": "A)3.ScoreFuel1"
     }
   ],
   "rotationTargets": [],
@@ -70,7 +70,7 @@
     "rotation": 180.0
   },
   "reversed": false,
-  "folder": null,
+  "folder": "A)TrenchRight",
   "idealStartingState": {
     "velocity": 0,
     "rotation": -135.0

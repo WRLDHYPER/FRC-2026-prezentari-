@@ -215,7 +215,7 @@ public class RobotContainer {
             drive,
             () -> -controller.getLeftY(),
             () -> -controller.getLeftX(),
-            () -> -controller.getRightX() * 0.7));
+            () -> -controller.getRightX() * 0.8));
 
     // R1: heading lock to nearest cardinal parallel to field walls (0° or 180°), XY still active
     controller

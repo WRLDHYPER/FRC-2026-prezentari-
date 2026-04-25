@@ -152,20 +152,32 @@ public class ShooterIOSim implements ShooterIO {
     // Shooter faces back: robot heading + 180°
     Rotation2d shooterFacing = robotPose.getRotation().plus(Rotation2d.fromDegrees(180));
     double speed = Math.max(shooterRPS * 2.0 * Math.PI * DRUM_RADIUS_METERS, MIN_LAUNCH_SPEED_MPS);
-
-    // Compute required pitch angle to reach the hub opening using the low-arc (shallow) root.
-    // The low arc (~14–45°) is physically achievable by the hood (0–32° range) and avoids the
-    // near-90° high-arc root which causes trajectory instability in simulation.
-    double horizDist = Math.hypot(robotPose.getX() - HUB_X, robotPose.getY() - HUB_Y);
     double deltaH = HUB_Z - LAUNCH_HEIGHT_METERS;
-    double pitchDeg = Math.toDegrees(computeLowArcAngle(speed, horizDist, deltaH));
-    Logger.recordOutput("ShooterSim/LaunchAngleDeg", pitchDeg);
-    Logger.recordOutput("ShooterSim/LaunchSpeedMPS", speed);
+
+    // Direction perpendicular to shooter facing (for Y-offset lateral spread in world frame)
+    double perpAngle = shooterFacing.getRadians() + Math.PI / 2.0;
 
     for (int i = 0; i < count; i++) {
-      Translation2d shooterOffsetRobotFrame =
-          new Translation2d(SHOOTER_OFFSET_X, SHOOTER_Y_OFFSETS[i]);
+      double yOffset = SHOOTER_Y_OFFSETS[i];
+      Translation2d shooterOffsetRobotFrame = new Translation2d(SHOOTER_OFFSET_X, yOffset);
+
+      // Compute actual barrel world position to get accurate distance to hub.
+      // SHOOTER_OFFSET_X is along shooterFacing; yOffset is perpendicular to it.
+      double barrelX =
+          robotPose.getX()
+              + SHOOTER_OFFSET_X * shooterFacing.getCos()
+              + yOffset * Math.cos(perpAngle);
+      double barrelY =
+          robotPose.getY()
+              + SHOOTER_OFFSET_X * shooterFacing.getSin()
+              + yOffset * Math.sin(perpAngle);
+      double horizDist = Math.hypot(barrelX - HUB_X, barrelY - HUB_Y);
+
+      double pitchDeg = Math.toDegrees(computeLowArcAngle(speed, horizDist, deltaH));
       final int idx = i;
+      Logger.recordOutput("ShooterSim/Barrel" + idx + "/HorizDistM", horizDist);
+      Logger.recordOutput("ShooterSim/Barrel" + idx + "/LaunchAngleDeg", pitchDeg);
+
       SimulatedArena.getInstance()
           .addGamePieceProjectile(
               new RebuiltFuelOnFly(
@@ -181,6 +193,7 @@ public class ShooterIOSim implements ShooterIO {
                           Logger.recordOutput(
                               "ShooterSim/Trajectory/" + idx, trajectory.toArray(new Pose3d[0]))));
     }
+    Logger.recordOutput("ShooterSim/LaunchSpeedMPS", speed);
   }
 
   /**

@@ -4,23 +4,23 @@
     {
       "anchor": {
         "x": 5.8,
-        "y": 2.5
+        "y": 2.55
       },
       "prevControl": null,
       "nextControl": {
         "x": 5.136865379021648,
-        "y": 2.5
+        "y": 2.55
       },
       "isLocked": false,
       "linkedName": "A)1.StartAndSweep"
     },
     {
       "anchor": {
-        "x": 2.8187021857923495,
+        "x": 3.25,
         "y": 2.5
       },
       "prevControl": {
-        "x": 3.675346742421616,
+        "x": 4.106644556629266,
         "y": 2.5
       },
       "nextControl": null,
@@ -33,10 +33,10 @@
     {
       "name": "Constraints Zone",
       "minWaypointRelativePos": 0,
-      "maxWaypointRelativePos": 0.7483579638752065,
+      "maxWaypointRelativePos": 1.0,
       "constraints": {
         "maxVelocity": 1.5,
-        "maxAcceleration": 3.5,
+        "maxAcceleration": 2.5,
         "maxAngularVelocity": 540.0,
         "maxAngularAcceleration": 720.0,
         "nominalVoltage": 12.0,
@@ -51,17 +51,17 @@
     "maxAcceleration": 3.5,
     "maxAngularVelocity": 540.0,
     "maxAngularAcceleration": 720.0,
-    "nominalVoltage": 12.0,
+    "nominalVoltage": 12.2,
     "unlimited": false
   },
   "goalEndState": {
-    "velocity": 2.0,
-    "rotation": -135.0
+    "velocity": 1.5,
+    "rotation": -132.0
   },
   "reversed": false,
   "folder": "A)TrenchRight",
   "idealStartingState": {
-    "velocity": 2.0,
+    "velocity": 1.5,
     "rotation": -135.0
   },
   "useDefaultConstraints": true

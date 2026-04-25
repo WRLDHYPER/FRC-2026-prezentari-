@@ -1,6 +1,8 @@
 package frc.robot;
 
 import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.auto.NamedCommands;
+import com.pathplanner.lib.events.EventTrigger;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
@@ -13,7 +15,6 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
-import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.ShootCommand;
 import frc.robot.constants.Constants;
@@ -112,7 +113,6 @@ public class RobotContainer {
                 cameraTransforms(),
                 new VisionIOLimelight("limelight-left"),
                 new VisionIOLimelight("limelight-right"),
-                new VisionIOLimelight("limelight-front"),
                 new VisionIOLimelight("limelight-back"));
         break;
 
@@ -158,9 +158,6 @@ public class RobotContainer {
                     VisionConstants.ROBOT_TO_LIMELIGHT_RIGHT),
                 new VisionIOSim(
                     driveSimulation::getSimulatedDriveTrainPose,
-                    VisionConstants.ROBOT_TO_LIMELIGHT_FRONT),
-                new VisionIOSim(
-                    driveSimulation::getSimulatedDriveTrainPose,
                     VisionConstants.ROBOT_TO_LIMELIGHT_BACK));
         break;
 
@@ -179,31 +176,20 @@ public class RobotContainer {
         feeder = new Feeder(new FeederIO() {});
         shooter = new Shooter(new ShooterIO() {});
         hood = new Hood(new HoodIO() {});
-        vision =
-            new Vision(
-                drive, new VisionIO() {}, new VisionIO() {}, new VisionIO() {}, new VisionIO() {});
+        vision = new Vision(drive, new VisionIO() {}, new VisionIO() {}, new VisionIO() {});
         break;
     }
+
+    // Register PathPlanner named commands
+    NamedCommands.registerCommand(
+        "ShootCommand",
+        new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(3.0));
+    new EventTrigger("DeployIntakeTrigger").onTrue(Commands.runOnce(intake::deploy));
+    new EventTrigger("PartialStowIntakeTrigger").onTrue(Commands.runOnce(intake::partialStow));
 
     // Set up auto routines
     autoChooser =
         new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser("None"));
-
-    // Set up SysId routines
-    autoChooser.addOption(
-        "Drive Wheel Radius Characterization", DriveCommands.wheelRadiusCharacterization(drive));
-    autoChooser.addOption(
-        "Drive Simple FF Characterization", DriveCommands.feedforwardCharacterization(drive));
-    autoChooser.addOption(
-        "Drive SysId (Quasistatic Forward)",
-        drive.sysIdQuasistatic(SysIdRoutine.Direction.kForward));
-    autoChooser.addOption(
-        "Drive SysId (Quasistatic Reverse)",
-        drive.sysIdQuasistatic(SysIdRoutine.Direction.kReverse));
-    autoChooser.addOption(
-        "Drive SysId (Dynamic Forward)", drive.sysIdDynamic(SysIdRoutine.Direction.kForward));
-    autoChooser.addOption(
-        "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
 
     configureButtonBindings();
   }
@@ -289,14 +275,11 @@ public class RobotContainer {
                 .ignoringDisable(true));
   }
 
-  /**
-   * Camera transforms in left, right, front, back order — matches the VisionIO constructor order.
-   */
+  /** Camera transforms in left, right, back order — matches the VisionIO constructor order. */
   private static Transform3d[] cameraTransforms() {
     return new Transform3d[] {
       VisionConstants.ROBOT_TO_LIMELIGHT_LEFT,
       VisionConstants.ROBOT_TO_LIMELIGHT_RIGHT,
-      VisionConstants.ROBOT_TO_LIMELIGHT_FRONT,
       VisionConstants.ROBOT_TO_LIMELIGHT_BACK
     };
   }
@@ -347,11 +330,12 @@ public class RobotContainer {
   }
 
   /**
-   * Resets all sim-side fuel state after a field reset. Clears the intake simulation's ghost-piece
-   * buffer so stale pieces from the previous run don't inflate conservation counts.
+   * Called from autonomousInit() to mark vision as seeded. PathPlanner will reset the pose to the
+   * path's starting position, so vision can immediately contribute Kalman corrections without
+   * waiting for a high-quality multi-tag forced reseed.
    */
-  public void resetSimState() {
-    intake.resetFuelState();
+  public void notifyAutoStart() {
+    vision.markSeeded();
   }
 
   /** Returns the autonomous command selected on the dashboard. */

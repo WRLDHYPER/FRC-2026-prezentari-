@@ -18,7 +18,7 @@ public class IntakeIOSim implements IntakeIO {
   private static final double PIVOT_TOTAL_GEAR_RATIO = 75.0; // 37.5 × 2
   private static final double PIVOT_MOI_KG_M2 = 0.002;
   private static final double ROLLER_MOI_KG_M2 = 0.001;
-  private static final int MAX_ROBOT_FUEL = 70;
+  private static final int MAX_ROBOT_FUEL = 50;
 
   private final DCMotorSim pivotSim;
   private final DCMotorSim rollerSim;
@@ -114,12 +114,6 @@ public class IntakeIOSim implements IntakeIO {
   @Override
   public void setRollerVoltage(double volts) {
     rollerAppliedVolts = volts;
-  }
-
-  @Override
-  public void resetFuelState() {
-    robotFuelCount = 0;
-    intakeSimulation.setGamePiecesCount(0);
   }
 
   /** Returns the number of fuel pieces currently held anywhere inside the robot. */

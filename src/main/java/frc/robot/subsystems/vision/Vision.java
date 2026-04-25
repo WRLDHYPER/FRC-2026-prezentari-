@@ -40,13 +40,23 @@ public class Vision extends SubsystemBase {
   private double lastVisionUpdateTimestamp = 0.0;
 
   /**
+   * Marks vision as already seeded from an external source (e.g. PathPlanner pose reset at auto
+   * start). This allows Vision to immediately contribute Kalman corrections without waiting for a
+   * high-quality multi-tag forced reseed.
+   */
+  public void markSeeded() {
+    hasSeededFromVision = true;
+    lastVisionUpdateTimestamp = Timer.getFPGATimestamp();
+  }
+
+  /**
    * @param drive Drive subsystem (receives accepted vision measurements).
    * @param isShooting Returns true while a ShootCommand is running. When true the back camera is
    *     re-evaluated with the yaw-rate filter bypassed so it can contribute even while the heading
    *     PID is still converging toward the hub.
    * @param robotToCameras Per-camera robot-to-camera transforms for ray visualization. Pass an
    *     empty array to skip ray logging.
-   * @param ios One VisionIO per camera, in order: left, right, front, back.
+   * @param ios One VisionIO per camera, in order: left, right, back.
    */
   public Vision(
       Drive drive, BooleanSupplier isShooting, Transform3d[] robotToCameras, VisionIO... ios) {

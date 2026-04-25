@@ -3,12 +3,12 @@
   "waypoints": [
     {
       "anchor": {
-        "x": 2.8187021857923495,
+        "x": 3.25,
         "y": 2.5
       },
       "prevControl": null,
       "nextControl": {
-        "x": 2.8187021857923495,
+        "x": 3.25,
         "y": 2.1712919206983914
       },
       "isLocked": false,
@@ -16,11 +16,11 @@
     },
     {
       "anchor": {
-        "x": 2.8187021857923495,
+        "x": 3.25,
         "y": 0.7
       },
       "prevControl": {
-        "x": 2.8187021857923495,
+        "x": 3.25,
         "y": 1.5699344109558138
       },
       "nextControl": null,
@@ -35,7 +35,7 @@
       "minWaypointRelativePos": 0.0,
       "maxWaypointRelativePos": 0.7475369458128096,
       "constraints": {
-        "maxVelocity": 0.4,
+        "maxVelocity": 0.5,
         "maxAcceleration": 3.5,
         "maxAngularVelocity": 540.0,
         "maxAngularAcceleration": 720.0,
@@ -47,12 +47,12 @@
   "pointTowardsZones": [
     {
       "fieldPosition": {
-        "x": 4.65,
-        "y": 4.0
+        "x": 4.62,
+        "y": 4.03
       },
       "rotationOffset": 180.0,
       "minWaypointRelativePos": 0.0,
-      "maxWaypointRelativePos": 0.7549261083743852,
+      "maxWaypointRelativePos": 0.9,
       "name": "Point Towards Zone"
     }
   ],
@@ -62,7 +62,7 @@
     "maxAcceleration": 3.5,
     "maxAngularVelocity": 540.0,
     "maxAngularAcceleration": 720.0,
-    "nominalVoltage": 12.0,
+    "nominalVoltage": 12.2,
     "unlimited": false
   },
   "goalEndState": {
@@ -73,7 +73,7 @@
   "folder": "A)TrenchRight",
   "idealStartingState": {
     "velocity": 0,
-    "rotation": -135.0
+    "rotation": -132.0
   },
   "useDefaultConstraints": true
 }

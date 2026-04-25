@@ -109,7 +109,8 @@ public class Intake extends SubsystemBase {
   public void deploy() {
     if (state == IntakeState.STOWED
         || state == IntakeState.PARTIAL_STOWED
-        || state == IntakeState.PARTIAL_STOWING) {
+        || state == IntakeState.PARTIAL_STOWING
+        || state == IntakeState.SLOW_PARTIAL_STOWING) {
       state = IntakeState.DEPLOYING;
     } else if (state == IntakeState.DEPLOYED_IDLE) {
       state = IntakeState.INTAKING;
@@ -183,11 +184,6 @@ public class Intake extends SubsystemBase {
   /** Returns pieces in the intake mechanism not yet transferred to the hopper (sim only). */
   public int getIntakeBufferCount() {
     return inputs.intakeBufferCount;
-  }
-
-  /** Resets all sim fuel state to zero. Call after field reset to prevent ghost pieces. */
-  public void resetFuelState() {
-    io.resetFuelState();
   }
 
   // @AutoLogOutput(key = "Intake/State")

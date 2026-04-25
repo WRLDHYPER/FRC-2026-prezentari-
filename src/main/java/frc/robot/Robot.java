@@ -24,7 +24,6 @@ public class Robot extends LoggedRobot {
     // Setup 3A Limelights
     LimelightHelpers.setupPortForwardingUSB(5); // limelight-left
     LimelightHelpers.setupPortForwardingUSB(3); // limelight-right
-    LimelightHelpers.setupPortForwardingUSB(4); // limelight-front
 
     // Record metadata
     Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
@@ -94,7 +93,6 @@ public class Robot extends LoggedRobot {
   public void disabledInit() {
     if (Constants.currentMode == Mode.SIM) {
       SimulatedArena.getInstance().resetFieldForAuto();
-      robotContainer.resetSimState();
     }
   }
 
@@ -105,6 +103,11 @@ public class Robot extends LoggedRobot {
   /** Runs the autonomous command selected in RobotContainer. */
   @Override
   public void autonomousInit() {
+    // Mark vision as seeded so it can contribute Kalman corrections immediately.
+    // PathPlanner will reset the pose to the path's starting position this cycle,
+    // so there's no need to wait for a high-quality multi-tag forced reseed.
+    robotContainer.notifyAutoStart();
+
     autonomousCommand = robotContainer.getAutonomousCommand();
 
     if (autonomousCommand != null) {

@@ -48,6 +48,9 @@ public class ShootCommand extends Command {
   private final Intake intake;
   private final DoubleSupplier xSupplier;
   private final DoubleSupplier ySupplier;
+  // In auto mode, PathPlanner owns the drive subsystem; we read pose but don't require or command
+  // it
+  private final boolean autoMode;
 
   private final ProfiledPIDController headingController =
       new ProfiledPIDController(
@@ -77,6 +80,32 @@ public class ShootCommand extends Command {
   }
 
   /**
+   * Auto mode: reads pose from drive for targeting but does NOT require or command drive, allowing
+   * PathPlanner to own the drive subsystem in a parallel composition.
+   */
+  public ShootCommand(
+      Drive drive,
+      Shooter shooter,
+      Hood hood,
+      Feeder feeder,
+      RollerFloor rollerFloor,
+      Intake intake,
+      boolean autoMode) {
+    this.drive = drive;
+    this.shooter = shooter;
+    this.hood = hood;
+    this.feeder = feeder;
+    this.rollerFloor = rollerFloor;
+    this.intake = intake;
+    this.xSupplier = () -> 0.0;
+    this.ySupplier = () -> 0.0;
+    this.autoMode = autoMode;
+    headingController.enableContinuousInput(-Math.PI, Math.PI);
+    // Drive intentionally excluded — PathPlanner owns it in auto
+    addRequirements(shooter, hood, feeder, rollerFloor, intake);
+  }
+
+  /**
    * Aims and shoots while allowing XY joystick translation. Heading is locked to the target; feeder
    * and roller floor only run once heading and shooter speed are both ready.
    */
@@ -97,6 +126,7 @@ public class ShootCommand extends Command {
     this.intake = intake;
     this.xSupplier = xSupplier;
     this.ySupplier = ySupplier;
+    this.autoMode = false;
     headingController.enableContinuousInput(-Math.PI, Math.PI);
     addRequirements(drive, shooter, hood, feeder, rollerFloor, intake);
   }
@@ -141,41 +171,41 @@ public class ShootCommand extends Command {
     Logger.recordOutput("ShootCommand/TargetHeadingDeg", currentTargetHeading.getDegrees());
     Logger.recordOutput("ShootCommand/ReadyToFire", ready);
 
-    double rawX = xSupplier.getAsDouble();
-    double rawY = ySupplier.getAsDouble();
+    if (!autoMode) {
+      double rawX = xSupplier.getAsDouble();
+      double rawY = ySupplier.getAsDouble();
 
-    boolean isFlipped =
-        DriverStation.getAlliance().isPresent()
-            && DriverStation.getAlliance().get() == Alliance.Red;
+      boolean isFlipped =
+          DriverStation.getAlliance().isPresent()
+              && DriverStation.getAlliance().get() == Alliance.Red;
 
-    double omega =
-        headingController.calculate(
-            drive.getRotation().getRadians(), currentTargetHeading.getRadians());
+      double omega =
+          headingController.calculate(
+              drive.getRotation().getRadians(), currentTargetHeading.getRadians());
 
-    if (Math.hypot(rawX, rawY) < DEADBAND) {
-      // No translation input — aim in place with heading PID, zero XY velocity
-      drive.runVelocity(
-          ChassisSpeeds.fromFieldRelativeSpeeds(
-              new ChassisSpeeds(0, 0, omega),
-              isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
-    } else {
-      // XY translation with heading locked to target
-      double linearMagnitude = MathUtil.applyDeadband(Math.hypot(rawX, rawY), DEADBAND);
-      Rotation2d linearDirection = new Rotation2d(Math.atan2(rawY, rawX));
-      linearMagnitude = linearMagnitude * linearMagnitude; // square for precision
+      if (Math.hypot(rawX, rawY) < DEADBAND) {
+        drive.runVelocity(
+            ChassisSpeeds.fromFieldRelativeSpeeds(
+                new ChassisSpeeds(0, 0, omega),
+                isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
+      } else {
+        double linearMagnitude = MathUtil.applyDeadband(Math.hypot(rawX, rawY), DEADBAND);
+        Rotation2d linearDirection = new Rotation2d(Math.atan2(rawY, rawX));
+        linearMagnitude = linearMagnitude * linearMagnitude;
 
-      Translation2d linearVelocity =
-          new Pose2d(Translation2d.kZero, linearDirection)
-              .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
-              .getTranslation();
+        Translation2d linearVelocity =
+            new Pose2d(Translation2d.kZero, linearDirection)
+                .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
+                .getTranslation();
 
-      drive.runVelocity(
-          ChassisSpeeds.fromFieldRelativeSpeeds(
-              new ChassisSpeeds(
-                  linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
-                  linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
-                  omega),
-              isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
+        drive.runVelocity(
+            ChassisSpeeds.fromFieldRelativeSpeeds(
+                new ChassisSpeeds(
+                    linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
+                    linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
+                    omega),
+                isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
+      }
     }
   }
 
@@ -188,7 +218,9 @@ public class ShootCommand extends Command {
     hood.retract();
     feeder.stop();
     rollerFloor.stop();
-    drive.stop();
+    if (!autoMode) {
+      drive.stop();
+    }
     // Redeploy the intake and resume intaking
     intake.deploy();
   }
@@ -203,15 +235,19 @@ public class ShootCommand extends Command {
    * roller floor are only activated in this state.
    */
   private boolean isReadyToFire() {
+    double shooterError = Math.abs(shooter.getVelocity() - shooter.getVelocitySetpoint());
+    boolean shooterOk = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
+    Logger.recordOutput("ShootCommand/ShooterErrorRPS", shooterError);
+    if (autoMode) {
+      // PathPlanner owns heading in auto — only gate on shooter speed
+      return shooterOk;
+    }
     double headingError =
         Math.abs(
             MathUtil.angleModulus(
                 drive.getRotation().getRadians() - currentTargetHeading.getRadians()));
-    double shooterError = Math.abs(shooter.getVelocity() - shooter.getVelocitySetpoint());
     boolean headingOk = headingError < ShootComConstants.HEADING_TOLERANCE_RADIANS;
-    boolean shooterOk = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
     Logger.recordOutput("ShootCommand/HeadingErrorRad", headingError);
-    Logger.recordOutput("ShootCommand/ShooterErrorRPS", shooterError);
     return headingOk && shooterOk;
   }
 

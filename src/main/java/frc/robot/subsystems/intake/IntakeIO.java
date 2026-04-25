@@ -37,10 +37,4 @@ public interface IntakeIO {
 
   /** Run the intake roller at the specified voltage. */
   public default void setRollerVoltage(double volts) {}
-
-  /**
-   * Resets all tracked fuel state to zero. Called when the sim field is reset so stale intake
-   * buffer counts do not leak into the new field's conservation budget.
-   */
-  public default void resetFuelState() {}
 }

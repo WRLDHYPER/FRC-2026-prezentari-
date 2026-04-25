@@ -25,6 +25,12 @@
                 "data": {
                   "pathName": "A)ScoreFuelWhileDriving"
                 }
+              },
+              {
+                "type": "named",
+                "data": {
+                  "name": "ShootCommand"
+                }
               }
             ]
           }
@@ -49,6 +55,12 @@
                 "type": "path",
                 "data": {
                   "pathName": "A)ScoreFuelWhileDriving"
+                }
+              },
+              {
+                "type": "named",
+                "data": {
+                  "name": "ShootCommand"
                 }
               }
             ]

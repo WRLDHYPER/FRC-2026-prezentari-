@@ -37,7 +37,7 @@ public final class IntakeConstants {
   public static final double MOTION_MAGIC_ACCELERATION = 8.0;
 
   // Slow retract rate used during shooting to avoid jamming fuel (mechanism rotations per second)
-  public static final double SLOW_PARTIAL_STOW_RATE_ROT_PER_S = 0.19;
+  public static final double SLOW_PARTIAL_STOW_RATE_ROT_PER_S = 0.18;
 
   // Voltage commands
   public static final double ROLLER_INTAKE_VOLTS = 12.0;

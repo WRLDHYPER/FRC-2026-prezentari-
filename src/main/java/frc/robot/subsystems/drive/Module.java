@@ -21,8 +21,7 @@ public class Module {
   private final Alert driveDisconnectedAlert;
   private final Alert turnDisconnectedAlert;
   private final Alert turnEncoderDisconnectedAlert;
-  // Pre-allocated to avoid per-sample GC pressure. 20 slots covers any realistic CAN burst:
-  // 100 Hz odometry × 20 ms normal loop = 2 samples/cycle; up to ~10 on a 100 ms overrun.
+  // Pre-allocated array for odometry positions. 20 slots is enough for any normal CAN burst.
   static final int MAX_ODOMETRY_SAMPLES = 20;
   private final SwerveModulePosition[] odometryPositions =
       new SwerveModulePosition[MAX_ODOMETRY_SAMPLES];
@@ -55,7 +54,7 @@ public class Module {
     io.updateInputs(inputs);
     // Logger.processInputs("Drive/Module" + Integer.toString(index), inputs);
 
-    // Calculate positions for odometry — mutate pre-allocated slots to avoid per-sample allocation.
+    // Fill pre-allocated positions for odometry to avoid creating new objects each loop.
     int sampleCount = Math.min(inputs.odometryTimestamps.length, MAX_ODOMETRY_SAMPLES);
     for (int i = 0; i < sampleCount; i++) {
       odometryPositions[i].distanceMeters =

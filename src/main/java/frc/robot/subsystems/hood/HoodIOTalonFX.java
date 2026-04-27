@@ -38,7 +38,7 @@ public class HoodIOTalonFX implements HoodIO {
 
     TalonFXConfiguration config = new TalonFXConfiguration();
     config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
-    // Use internal rotor encoder; apply 3:1 reduction so position reads in hood mechanism rotations
+    // Use internal rotor encoder with 3:1 reduction so position reads in mechanism rotations
     config.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.RotorSensor;
     config.Feedback.SensorToMechanismRatio = HoodConstants.TOTAL_GEAR_RATIO;
     config.Slot0.kP = HoodConstants.KP;
@@ -48,17 +48,15 @@ public class HoodIOTalonFX implements HoodIO {
     config.Slot0.kV = HoodConstants.KV;
     config.CurrentLimits.StatorCurrentLimit = HoodConstants.STATOR_CURRENT_LIMIT_AMPS;
     config.CurrentLimits.StatorCurrentLimitEnable = true;
-    // Soft limits prevent driving past physical bounds (0.0 = stow, 1.4 = max elevation).
-    // These stop the motor before hitting hard stops and prevent negative-position drift.
+    // Soft limits stop the motor before it reaches the physical end stops
     config.SoftwareLimitSwitch.ForwardSoftLimitEnable = true;
     config.SoftwareLimitSwitch.ForwardSoftLimitThreshold = HoodConstants.MAX_ANGLE_ROTATIONS;
     config.SoftwareLimitSwitch.ReverseSoftLimitEnable = true;
     config.SoftwareLimitSwitch.ReverseSoftLimitThreshold = HoodConstants.MIN_ANGLE_ROTATIONS;
     tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
-    // Zero the rotor encoder assuming the hood starts at the stow position (0.0 rot).
-    // If the hood is not physically at stow on startup, disable this line and add a
-    // homing routine or absolute encoder instead.
+    // Zero the encoder assuming the hood starts at the stow position.
+    // If it is not stowed on startup, remove this line and add a homing routine.
     tryUntilOk(5, () -> motor.setPosition(0.0, 0.25));
 
     position = motor.getPosition();
@@ -74,7 +72,7 @@ public class HoodIOTalonFX implements HoodIO {
   public void updateInputs(HoodIOInputs inputs) {
     var status = BaseStatusSignal.refreshAll(position, velocity, appliedVolts, current);
     inputs.connected = connectedDebounce.calculate(status.isOK());
-    // TalonFX position already in hood mechanism rotations due to SensorToMechanismRatio
+    // Position is already in mechanism rotations due to SensorToMechanismRatio setting
     inputs.positionRotations = position.getValueAsDouble();
     inputs.velocityRotPerSec = velocity.getValueAsDouble();
     inputs.appliedVolts = appliedVolts.getValueAsDouble();

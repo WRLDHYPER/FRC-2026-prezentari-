@@ -10,8 +10,7 @@ public class Shooter extends SubsystemBase {
 
   private double velocitySetpointRPS = 0.0;
 
-  // Live-tunable setpoint for LUT testing — edit in Elastic/ShuffleBoard under
-  // "/Shooter/Tuning/ManualRPS"
+  // Manual RPS setpoint for testing, editable in Elastic/ShuffleBoard under /Shooter/Tuning/ManualRPS
   private final LoggedNetworkNumber manualRPS =
       new LoggedNetworkNumber("/Shooter/Tuning/ManualRPS", 30.0);
 

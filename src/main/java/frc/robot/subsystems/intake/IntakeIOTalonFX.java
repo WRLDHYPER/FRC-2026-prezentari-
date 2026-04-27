@@ -78,8 +78,8 @@ public class IntakeIOTalonFX implements IntakeIO {
     pivotConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     pivotConfig.Feedback.FeedbackRemoteSensorID = DeviceConstants.Intake.PIVOT_CANCODER_ID;
     pivotConfig.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder;
-    // Motor -> CANcoder: 37.5:1; CANcoder -> pivot axle: 2:1
-    // After both ratios: TalonFX reports position in pivot-axle rotations
+    // 37.5:1 from motor to CANcoder, then 2:1 from CANcoder to pivot axle
+    // With both ratios set, the TalonFX reports position in pivot axle rotations
     pivotConfig.Feedback.RotorToSensorRatio = IntakeConstants.ROTOR_TO_SENSOR_RATIO;
     pivotConfig.Feedback.SensorToMechanismRatio = IntakeConstants.SENSOR_TO_MECHANISM_RATIO;
     pivotConfig.Slot0.kP = IntakeConstants.PIVOT_KP;
@@ -100,7 +100,7 @@ public class IntakeIOTalonFX implements IntakeIO {
     // Configure roller motor
     TalonFXConfiguration rollerConfig = new TalonFXConfiguration();
     rollerConfig.MotorOutput.NeutralMode = NeutralModeValue.Coast;
-    // 1:2 reduction: 0.5 motor rotations per 1 output rotation
+    // 1:2 reduction on the roller
     rollerConfig.Feedback.SensorToMechanismRatio = IntakeConstants.ROLLER_GEAR_RATIO;
     rollerConfig.CurrentLimits.StatorCurrentLimit =
         IntakeConstants.ROLLER_STATOR_CURRENT_LIMIT_AMPS;
@@ -142,7 +142,7 @@ public class IntakeIOTalonFX implements IntakeIO {
 
     inputs.pivotConnected = pivotConnectedDebounce.calculate(pivotStatus.isOK());
     inputs.pivotEncoderConnected = encoderConnectedDebounce.calculate(encoderStatus.isOK());
-    // TalonFX position already in mechanism (pivot axle) rotations due to gear ratio config
+    // Position is already in pivot axle rotations due to the gear ratio config above
     inputs.pivotPositionRotations = pivotPosition.getValueAsDouble();
     inputs.pivotVelocityRotPerSec = pivotVelocity.getValueAsDouble();
     inputs.pivotAppliedVolts = pivotAppliedVolts.getValueAsDouble();

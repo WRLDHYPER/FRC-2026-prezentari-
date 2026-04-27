@@ -21,9 +21,8 @@ public interface ShooterIO {
   public default void setVelocity(double rotationsPerSecond) {}
 
   /**
-   * Enable or disable projectile firing in simulation. Only meaningful in ShooterIOSim — real and
-   * replay implementations ignore this call. When disabled the shooter can spin freely but will not
-   * launch fuel, preventing premature shots before the robot is aimed or after the command ends.
+   * Enable or disable projectile firing in simulation. Only used by ShooterIOSim; real hardware
+   * ignores this. When disabled the shooter spins but will not launch fuel.
    */
   public default void setFiringEnabled(boolean enabled) {}
 }

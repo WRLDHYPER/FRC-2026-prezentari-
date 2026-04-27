@@ -15,7 +15,7 @@ import org.ironmaple.simulation.drivesims.AbstractDriveTrainSimulation;
 public class IntakeIOSim implements IntakeIO {
   private static final DCMotor PIVOT_GEARBOX = DCMotor.getKrakenX60Foc(1);
   private static final DCMotor ROLLER_GEARBOX = DCMotor.getKrakenX60Foc(1);
-  private static final double PIVOT_TOTAL_GEAR_RATIO = 75.0; // 37.5 × 2
+  private static final double PIVOT_TOTAL_GEAR_RATIO = 75.0; // 37.5 * 2
   private static final double PIVOT_MOI_KG_M2 = 0.002;
   private static final double ROLLER_MOI_KG_M2 = 0.001;
   private static final int MAX_ROBOT_FUEL = 50;
@@ -29,7 +29,7 @@ public class IntakeIOSim implements IntakeIO {
   private double pivotAppliedVolts = 0.0;
   private double rollerAppliedVolts = 0.0;
 
-  /** Tracks fuel held anywhere inside the robot (intake → hopper). Max 60. */
+  /** Tracks fuel held anywhere inside the robot (from intake to hopper). */
   private int robotFuelCount = 0;
 
   public IntakeIOSim(AbstractDriveTrainSimulation driveTrainSimulation) {
@@ -74,8 +74,8 @@ public class IntakeIOSim implements IntakeIO {
     pivotSim.update(0.02);
     rollerSim.update(0.02);
 
-    // Transfer pieces from intake mechanism only when the roller is actively running.
-    // Gating on voltage prevents hub-ejected pieces from being silently re-intaked while shooting.
+    // Only move pieces to the hopper when the roller is actually spinning.
+    // This prevents hub-ejected pieces from being picked back up while shooting.
     if (rollerAppliedVolts > 0.5) {
       while (robotFuelCount < MAX_ROBOT_FUEL && intakeSimulation.getGamePiecesAmount() > 0) {
         intakeSimulation.obtainGamePieceFromIntake();
@@ -121,11 +121,7 @@ public class IntakeIOSim implements IntakeIO {
     return robotFuelCount;
   }
 
-  /**
-   * Consumes up to {@code count} fuel pieces from the robot's hopper.
-   *
-   * @return how many pieces were actually consumed
-   */
+  /** Removes up to the given number of fuel pieces from the robot hopper. Returns how many were removed. */
   public int consumeGamePieces(int count) {
     int consumed = Math.min(count, robotFuelCount);
     robotFuelCount -= consumed;

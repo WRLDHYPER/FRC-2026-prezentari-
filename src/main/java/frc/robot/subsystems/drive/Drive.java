@@ -63,7 +63,7 @@ public class Drive extends SubsystemBase {
 
   // PathPlanner config constants
   private static final double ROBOT_MASS_KG = 58.0; // Measured
-  private static final double ROBOT_MOI = 6.0; // Estimated kg·m²
+  private static final double ROBOT_MOI = 6.0; // Estimated kg*m^2
   private static final double WHEEL_COF = 0.9;
   private static final RobotConfig PP_CONFIG =
       new RobotConfig(
@@ -81,7 +81,7 @@ public class Drive extends SubsystemBase {
 
   private static DriveTrainSimulationConfig mapleSimConfig = null;
 
-  /** Returns (lazily creating) the maple-sim drivetrain config for SIM mode. */
+  /** Returns the maple-sim drivetrain config, creating it the first time this is called. */
   public static DriveTrainSimulationConfig getMapleSimConfig() {
     if (mapleSimConfig != null) return mapleSimConfig;
     return mapleSimConfig =
@@ -99,8 +99,7 @@ public class Drive extends SubsystemBase {
                     Volts.of(TunerConstants.FrontLeft.DriveFrictionVoltage),
                     Volts.of(TunerConstants.FrontLeft.SteerFrictionVoltage),
                     Meters.of(TunerConstants.FrontLeft.WheelRadius),
-                    // maple-sim expects mechanism-level steer inertia.
-                    // COTS.ofMark4i preset uses 0.03 kg·m² for MK4i (valid range: 0.005–0.06).
+                    // Steer inertia for MK4i modules at the mechanism level (0.03 kg m^2)
                     KilogramSquareMeters.of(0.03),
                     WHEEL_COF));
   }
@@ -123,7 +122,7 @@ public class Drive extends SubsystemBase {
         new SwerveModulePosition(),
         new SwerveModulePosition()
       };
-  // Pre-allocated to avoid per-sample GC pressure in the odometry update loop.
+  // Pre-allocated so we don't create new arrays every loop in the odometry update.
   private final SwerveModulePosition[] odometryModulePositions = {
     new SwerveModulePosition(),
     new SwerveModulePosition(),
@@ -142,19 +141,18 @@ public class Drive extends SubsystemBase {
     new SwerveModuleState(),
     new SwerveModuleState()
   };
-  // Process noise: reflects real swerve wheel odometry drift under load and speed.
-  // XY at 0.1m admits significant odometry uncertainty, biasing the Kalman filter toward vision.
-  // Heading stays tight (0.001 rad) since Pigeon 2 gyro is very reliable.
+  // XY trust is fairly low (0.1m) so vision can correct wheel odometry drift.
+  // Heading trust is high (0.001 rad) since the Pigeon 2 is very accurate.
   private SwerveDrivePoseEstimator poseEstimator =
       new SwerveDrivePoseEstimator(
           kinematics,
           rawGyroRotation,
           lastModulePositions,
           Pose2d.kZero,
-          VecBuilder.fill(0.1, 0.1, 0.001), // state stddevs (odometry process noise)
+          VecBuilder.fill(0.1, 0.1, 0.001), // odometry noise (state stddevs)
           VecBuilder.fill(0.9, 0.9, 0.9)); // vision default (overridden per addVisionMeasurement)
 
-  // Targeted NT4 publishers for dashboard (REAL mode only — replaces NT4Publisher overhead)
+  // NT4 publishers for the dashboard (only used in REAL mode)
   private final StructPublisher<Pose2d> ntPose;
   private final StructArrayPublisher<SwerveModuleState> ntModuleStatesMeasured;
   private final StructArrayPublisher<SwerveModuleState> ntModuleStatesSetpoints;
@@ -203,7 +201,7 @@ public class Drive extends SubsystemBase {
         () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
         this);
     Pathfinding.setPathfinder(new LocalADStarAK());
-    // Initialize targeted NT4 publishers (REAL only — SIM uses NT4Publisher via AKit)
+    // Set up NT4 publishers for the dashboard (REAL mode only)
     if (Constants.currentMode == Mode.REAL) {
       NetworkTableInstance nt = NetworkTableInstance.getDefault();
       ntPose = nt.getStructTopic("Odometry/Robot", Pose2d.struct).publish();
@@ -277,12 +275,11 @@ public class Drive extends SubsystemBase {
       setpointsOptimized = new SwerveModuleState[] {};
     }
 
-    // Update odometry — cap to module buffer size to avoid AIOOBE on CAN bursts.
+    // Update odometry, capped to the buffer size to avoid index out of bounds on CAN bursts.
     double[] sampleTimestamps = modules[0].getOdometryTimestamps();
     int sampleCount = Math.min(sampleTimestamps.length, Module.MAX_ODOMETRY_SAMPLES);
     for (int i = 0; i < sampleCount; i++) {
-      // Copy values into pre-allocated buffers — avoids per-sample allocation and prevents
-      // lastModulePositions from aliasing the module's mutable position buffer.
+      // Copy into pre-allocated buffers to avoid allocations and prevent aliasing issues.
       for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
         SwerveModulePosition src = modules[moduleIndex].getOdometryPositions()[i];
         moduleDeltas[moduleIndex].distanceMeters =

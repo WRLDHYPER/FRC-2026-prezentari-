@@ -23,10 +23,10 @@ import java.util.function.DoubleSupplier;
 import org.littletonrobotics.junction.Logger;
 
 /**
- * Aims the robot at the correct target (hub or pass zone) based on field position, interpolates
- * shooter velocity and hood angle from distance LUTs, then feeds fuel once the heading is locked
- * and the shooter is at speed. Gradually retracts the intake to push remaining fuel into the feeder
- * while shooting. On release, redeploys the intake and leaves the shooter idling at low voltage.
+ * Points the robot at the hub or a pass zone based on where we are on the field, then spins up the
+ * shooter and sets the hood angle. Once the heading and speed are both ready, it runs the feeder
+ * and slowly retracts the intake to push fuel into the feeder. When released, it redeploys the
+ * intake and leaves the shooter spinning slowly.
  */
 public class ShootCommand extends Command {
 
@@ -37,7 +37,7 @@ public class ShootCommand extends Command {
   }
 
   private static final double DEADBAND = 0.1;
-  // Cached Rotation2d for π — avoids allocating a new object each execute() cycle.
+  // Reuse a single Rotation2d for 180 degrees to avoid creating a new one every loop.
   private static final Rotation2d ROT_PI = new Rotation2d(Math.PI);
 
   private final Drive drive;
@@ -48,8 +48,7 @@ public class ShootCommand extends Command {
   private final Intake intake;
   private final DoubleSupplier xSupplier;
   private final DoubleSupplier ySupplier;
-  // In auto mode, PathPlanner owns the drive subsystem; we read pose but don't require or command
-  // it
+  // In auto mode, PathPlanner controls the drive so we only read the pose, not command it.
   private final boolean autoMode;
 
   private final ProfiledPIDController headingController =
@@ -62,13 +61,10 @@ public class ShootCommand extends Command {
               ShootComConstants.HEADING_MAX_ACCEL_RAD_PER_S2));
 
   private TargetType targetType = TargetType.HUB;
-  // Current target heading — stored as field so isReadyToFire() can read it without recalculating
+  // Saved here so isReadyToFire() can read it without recalculating each call.
   private Rotation2d currentTargetHeading = Rotation2d.kZero;
 
-  /**
-   * Aims and shoots with no manual translation. Heading locks to target and robot holds position
-   * while aiming.
-   */
+  /** Aims and shoots without any driver translation input. Robot stays in place while aiming. */
   public ShootCommand(
       Drive drive,
       Shooter shooter,
@@ -80,8 +76,8 @@ public class ShootCommand extends Command {
   }
 
   /**
-   * Auto mode: reads pose from drive for targeting but does NOT require or command drive, allowing
-   * PathPlanner to own the drive subsystem in a parallel composition.
+   * Auto mode constructor. Reads pose from drive for targeting but does not require drive, so
+   * PathPlanner can still control it at the same time.
    */
   public ShootCommand(
       Drive drive,
@@ -101,14 +97,11 @@ public class ShootCommand extends Command {
     this.ySupplier = () -> 0.0;
     this.autoMode = autoMode;
     headingController.enableContinuousInput(-Math.PI, Math.PI);
-    // Drive intentionally excluded — PathPlanner owns it in auto
+    // Drive not required here because PathPlanner controls it in auto
     addRequirements(shooter, hood, feeder, rollerFloor, intake);
   }
 
-  /**
-   * Aims and shoots while allowing XY joystick translation. Heading is locked to the target; feeder
-   * and roller floor only run once heading and shooter speed are both ready.
-   */
+  /** Aims and shoots while the driver can still move with the left joystick. */
   public ShootCommand(
       Drive drive,
       Shooter shooter,
@@ -162,8 +155,7 @@ public class ShootCommand extends Command {
     if (ready) {
       rollerFloor.runForward();
       feeder.runForward();
-      // Slowly retract intake toward partial stow each cycle to push fuel toward the feeder
-      // without jamming. slowPartialStow() is idempotent once the state is active.
+      // Slowly move the intake toward partial stow to push fuel into the feeder without jamming.
       intake.slowPartialStow();
     }
     Logger.recordOutput("ShootCommand/TargetType", targetType.toString());
@@ -211,9 +203,9 @@ public class ShootCommand extends Command {
 
   @Override
   public void end(boolean interrupted) {
-    // Disable sim firing before anything else so no stray shots fire during cleanup
+    // Stop sim firing first so no extra shots happen during cleanup
     shooter.setSimFiringEnabled(false);
-    // Leave the shooter spinning slowly so it spins up faster on the next shot
+    // Keep the shooter spinning slowly so it gets back to speed faster next time
     shooter.runVolts(ShootComConstants.SHOOTER_IDLE_VOLTS);
     hood.retract();
     feeder.stop();
@@ -231,15 +223,15 @@ public class ShootCommand extends Command {
   }
 
   /**
-   * True when both the heading error and shooter speed meet the readiness thresholds. Feeder and
-   * roller floor are only activated in this state.
+   * Returns true when the robot is aimed well enough and the shooter is at the right speed. The
+   * feeder and roller floor only run when this is true.
    */
   private boolean isReadyToFire() {
     double shooterError = Math.abs(shooter.getVelocity() - shooter.getVelocitySetpoint());
     boolean shooterOk = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
     Logger.recordOutput("ShootCommand/ShooterErrorRPS", shooterError);
     if (autoMode) {
-      // PathPlanner owns heading in auto — only gate on shooter speed
+      // In auto, PathPlanner handles the heading so we only check shooter speed
       return shooterOk;
     }
     double headingError =
@@ -262,7 +254,7 @@ public class ShootCommand extends Command {
     }
   }
 
-  /** Seed shooter velocity and hood angle from LUT at the current distance. */
+  /** Looks up shooter speed and hood angle from the distance tables and applies them. */
   private void applyShooterState() {
     double distance = drive.getPose().getTranslation().getDistance(getTarget());
     shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distance));
@@ -278,8 +270,8 @@ public class ShootCommand extends Command {
   }
 
   /**
-   * Returns true if the robot pose is inside the shoot zone. Zone is defined blue-side; X bound is
-   * mirrored for Red alliance.
+   * Returns true if the robot is inside the shoot zone. The zone is defined for blue side and the X
+   * boundary is flipped for red alliance.
    */
   private boolean isInShootZone(Pose2d pose) {
     double x = pose.getX();
@@ -299,7 +291,7 @@ public class ShootCommand extends Command {
     return xInZone && yInZone;
   }
 
-  /** Flips a blue-side target translation to red-side when on Red alliance. */
+  /** Flips a blue-side target to the red side when we are on red alliance. */
   private Translation2d flipIfRed(Translation2d blueTarget) {
     boolean isRed =
         DriverStation.getAlliance().isPresent()

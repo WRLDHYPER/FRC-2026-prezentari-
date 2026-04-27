@@ -21,10 +21,9 @@ import frc.robot.constants.DeviceConstants;
 import frc.robot.constants.ShooterConstants;
 
 /**
- * Shooter IO implementation for 4× Kraken X60 TalonFX motors. One leader, one same-direction
- * follower, and two opposite-direction followers. All motors are on the RoboRIO CAN bus. Velocity
- * closed-loop uses FOC (slot 0); PID gains are configured in code from {@link ShooterConstants} and
- * can be adjusted there then redeployed.
+ * Shooter IO for 4 Kraken X60 TalonFX motors. One leader, one same-direction follower,
+ * and two reverse followers. All motors run on the RoboRIO CAN bus.
+ * PID gains are in ShooterConstants and can be changed there and redeployed.
  */
 public class ShooterIOTalonFX implements ShooterIO {
   private final TalonFX leader;
@@ -75,10 +74,10 @@ public class ShooterIOTalonFX implements ShooterIO {
     tryUntilOk(5, () -> follower2.getConfigurator().apply(config, 0.25));
     tryUntilOk(5, () -> follower3.getConfigurator().apply(config, 0.25));
 
-    // follower1: same side as leader — spins in the same direction
+    // follower1 is on the same side as the leader, so it spins the same direction
     follower1.setControl(
         new Follower(DeviceConstants.Shooter.LEADER_ID, MotorAlignmentValue.Aligned));
-    // follower2 & follower3: opposite side — physically reversed, so invert output
+    // follower2 and follower3 are on the opposite side so they need to be inverted
     follower2.setControl(
         new Follower(DeviceConstants.Shooter.LEADER_ID, MotorAlignmentValue.Opposed));
     follower3.setControl(

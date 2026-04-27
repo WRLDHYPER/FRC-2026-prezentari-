@@ -18,21 +18,21 @@ import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.Logger;
 
 /**
- * Vision subsystem that reads AprilTag pose estimates from Limelight cameras and feeds accepted
- * measurements into the drive's pose estimator via {@link Drive#addVisionMeasurement}.
+ * Reads AprilTag pose estimates from the Limelight cameras and sends accepted measurements to the
+ * drive subsystem to improve odometry accuracy.
  *
- * <p>Each cycle, the highest-scoring camera that passes all quality filters is submitted as a
- * single Kalman update. Hard reseeds (setPose) are only triggered on the first seed or after a
- * stale timeout, and require a high-quality multi-tag measurement.
+ * <p>Each loop the best camera reading that passes all the filters gets submitted to the pose
+ * estimator. The pose is only hard-reset on the first valid reading or after vision has been lost
+ * for a while, and only when we have a solid multi-tag measurement.
  */
 public class Vision extends SubsystemBase {
 
   private final Drive drive;
   private final VisionIO[] ios;
   private final VisionIOInputsAutoLogged[] inputs;
-  // Robot-to-camera transforms for ray visualization. May be shorter than ios.length.
+  // Robot-to-camera transforms used for drawing rays in AdvantageScope.
   private final Transform3d[] robotToCameras;
-  // Supplier that returns true while a ShootCommand is running.
+  // Returns true while a ShootCommand is running.
   private final BooleanSupplier isShooting;
 
   // Odometry seeding state
@@ -40,9 +40,8 @@ public class Vision extends SubsystemBase {
   private double lastVisionUpdateTimestamp = 0.0;
 
   /**
-   * Marks vision as already seeded from an external source (e.g. PathPlanner pose reset at auto
-   * start). This allows Vision to immediately contribute Kalman corrections without waiting for a
-   * high-quality multi-tag forced reseed.
+   * Marks vision as already seeded, for example when PathPlanner resets the pose at auto start.
+   * This lets vision start contributing corrections right away.
    */
   public void markSeeded() {
     hasSeededFromVision = true;
@@ -50,12 +49,10 @@ public class Vision extends SubsystemBase {
   }
 
   /**
-   * @param drive Drive subsystem (receives accepted vision measurements).
-   * @param isShooting Returns true while a ShootCommand is running. When true the back camera is
-   *     re-evaluated with the yaw-rate filter bypassed so it can contribute even while the heading
-   *     PID is still converging toward the hub.
-   * @param robotToCameras Per-camera robot-to-camera transforms for ray visualization. Pass an
-   *     empty array to skip ray logging.
+   * @param drive The drive subsystem that receives the vision measurements.
+   * @param isShooting Returns true while shooting. The back camera gets a relaxed rotation filter
+   *     while shooting so it can still contribute while the heading PID is turning.
+   * @param robotToCameras Robot-to-camera transforms for drawing rays. Pass empty array to skip.
    * @param ios One VisionIO per camera, in order: left, right, back.
    */
   public Vision(
@@ -70,7 +67,7 @@ public class Vision extends SubsystemBase {
     }
   }
 
-  /** Overload without isShooting — back camera shoot-reseed disabled. */
+  /** Overload without isShooting. The back camera reseed during shooting is disabled. */
   public Vision(Drive drive, Transform3d[] robotToCameras, VisionIO... ios) {
     this(drive, () -> false, robotToCameras, ios);
   }
@@ -84,7 +81,7 @@ public class Vision extends SubsystemBase {
   public void periodic() {
     double headingDeg = drive.getRotation().getDegrees();
 
-    // Compute robot motion state once — used by all camera filters this cycle.
+    // Get robot speed once and reuse it for all camera checks this cycle.
     ChassisSpeeds speeds = drive.getChassisSpeeds();
     double robotSpeed = Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond);
     double omega = speeds.omegaRadiansPerSecond;
@@ -98,10 +95,8 @@ public class Vision extends SubsystemBase {
     VisionCandidate bestCandidate = null;
 
     for (int i = 0; i < ios.length; i++) {
-      // Send full robot orientation to each Limelight before reading pose (required for MegaTag2).
-      // Pitch and roll allow MegaTag2 to correct its 3D→2D projection when the robot tilts on
-      // a ramp or bump — without these, MegaTag2 assumes the robot is flat and outputs a wrong
-      // pose.
+      // Send robot orientation to the Limelight before reading pose. MegaTag2 needs this.
+      // Including pitch and roll helps it correct for tilting on ramps or bumps.
       ios[i].setRobotOrientation(headingDeg, yawRateDegPerSec, pitchDeg, rollDeg);
 
       ios[i].updateInputs(inputs[i]);
@@ -120,17 +115,16 @@ public class Vision extends SubsystemBase {
       }
     }
 
-    // Shoot-mode reseed: while a ShootCommand is active, the back limelight faces the hub
-    // and typically sees ≥2 hub AprilTags at close range. Re-evaluate it with omega = 0 so
-    // the yaw-rate filter doesn't block it while the heading PID is still converging.
-    // All other quality gates (field bounds, distance, ambiguity, plausibility) still apply.
+    // While shooting, re-check the back camera without the rotation speed filter.
+    // The back camera faces the hub so it usually sees tags clearly, but the heading PID
+    // causes us to be spinning so the normal filter would block it.
+    // All other checks still apply.
     boolean shootReseedApplied = false;
     if (isShooting.getAsBoolean() && VisionConstants.BACK_CAMERA_INDEX < ios.length) {
       VisionCandidate shootCandidate =
           evaluateCamera(VisionConstants.BACK_CAMERA_INDEX, 0.0, robotSpeed, currentPose, now);
       if (shootCandidate != null) {
-        // Back camera during shooting is the highest-quality source — prefer it over any
-        // other candidate that may have slipped through the normal pipeline.
+        // Back camera during shooting is usually the best source, so use it.
         bestCandidate = shootCandidate;
         shootReseedApplied = true;
       }
@@ -140,8 +134,8 @@ public class Vision extends SubsystemBase {
     if (bestCandidate != null) {
       boolean isStale =
           (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
-      // Only reseed when we have a high-quality multi-tag measurement. This prevents a noisy
-      // single-tag read from snapping the pose estimator to a wrong position.
+      // Only hard-reset the pose when we have a solid multi-tag reading.
+      // This prevents a bad single-tag reading from jumping the pose to the wrong place.
       boolean highQuality =
           bestCandidate.tagCount >= 2 && bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE;
       boolean forceReseed = (!hasSeededFromVision || isStale) && highQuality;
@@ -154,24 +148,23 @@ public class Vision extends SubsystemBase {
       Logger.recordOutput("Vision/BestScore", bestCandidate.score);
 
       if (forceReseed) {
-        // Snap to best measurement — skip Kalman updates this cycle to avoid pulling
-        // the freshly-reset pose back toward stale estimates.
+        // Hard-reset the pose to the best camera reading.
         drive.setPose(bestCandidate.pose);
         hasSeededFromVision = true;
         lastVisionUpdateTimestamp = now;
       } else if (hasSeededFromVision) {
-        // Submit only the highest-scoring camera to avoid conflicting Kalman updates.
+        // Submit only the best camera reading to avoid conflicting updates.
         drive.addVisionMeasurement(
             bestCandidate.pose, bestCandidate.timestamp, bestCandidate.stdDevs);
         lastVisionUpdateTimestamp = now;
       }
-      // If not yet seeded and not high-quality: skip — don't corrupt a zero-initialized pose.
+      // If we don't have a good reading yet, skip to avoid corrupting an uninitialized pose.
     }
   }
 
   /**
-   * Evaluates one camera's inputs against all filters. Returns a {@link VisionCandidate} if the
-   * measurement passes all checks, or {@code null} if it should be rejected.
+   * Checks one camera against all the filters. Returns a VisionCandidate if it passes, or null if
+   * the reading should be ignored.
    */
   private VisionCandidate evaluateCamera(
       int i, double omega, double robotSpeed, Pose2d currentPose, double now) {
@@ -185,10 +178,10 @@ public class Vision extends SubsystemBase {
     // Reject poses outside field bounds
     if (!isPoseInsideField(pose)) return null;
 
-    // Reject during fast rotation — MegaTag2 heading correction is sensitive to yaw rate
+    // Skip if rotating too fast since MegaTag2 accuracy drops with yaw rate
     if (Math.abs(omega) > VisionConstants.MAX_VISION_OMEGA_RAD_PER_SEC) return null;
 
-    // Reject during fast movement — reduces motion-blur and latency-induced position error
+    // Skip if moving too fast to reduce errors from camera blur and timing lag
     if (robotSpeed > VisionConstants.MAX_VISION_SPEED_MPS) return null;
 
     // Per-tag-count distance limits
@@ -197,13 +190,13 @@ public class Vision extends SubsystemBase {
     if (in.tagCount >= 2 && in.avgTagDistance > VisionConstants.MAX_MULTI_TAG_DISTANCE_M)
       return null;
 
-    // Ambiguity limits — use worst-case (max across all tags), not average
+    // Check ambiguity using the worst tag, not the average
     if (in.tagCount < 2 && in.worstTagAmbiguity > VisionConstants.MAX_SINGLE_TAG_AMBIGUITY)
       return null;
     if (in.tagCount >= 2 && in.worstTagAmbiguity > VisionConstants.MAX_MULTI_TAG_AMBIGUITY)
       return null;
 
-    // Plausibility check: reject poses that are implausibly far from where we were at capture time
+    // Reject the pose if it is too far from our odometry position at the time the image was taken
     if (hasSeededFromVision) {
       boolean isStale =
           (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
@@ -219,11 +212,11 @@ public class Vision extends SubsystemBase {
               + speedBuffer;
 
       if (!isStale && distFromCapture > maxJump) return null;
-      // When stale, allow single-tag up to 2 m (large correction still sanity-checked)
+      // If vision has been lost, still limit single-tag jumps to 2 meters
       if (isStale && in.tagCount < 2 && distFromCapture > 2.0) return null;
     }
 
-    // Compute distance-scaled noise model
+    // Set trust values based on tag distance (farther tags are less trustworthy)
     double clampedDist = Math.min(in.avgTagDistance, VisionConstants.MAX_TAG_DISTANCE_FOR_STD_DEV);
     double d2 = clampedDist * clampedDist;
     double xyStdDev;
@@ -234,20 +227,19 @@ public class Vision extends SubsystemBase {
       rotStdDev = Math.max(VisionConstants.MULTI_TAG_ROT_STD_DEV_COEFFICIENT * d2, 0.05);
     } else {
       xyStdDev = Math.max(VisionConstants.SINGLE_TAG_XY_STD_DEV_COEFFICIENT * d2, 0.05);
-      rotStdDev = VisionConstants.VISION_THETA_STD_DEV; // never trust single-tag heading
+      rotStdDev = VisionConstants.VISION_THETA_STD_DEV; // single-tag heading is not reliable
     }
     Matrix<N3, N1> stdDevs = VecBuilder.fill(xyStdDev, xyStdDev, rotStdDev);
 
-    // Score: prefer more tags, closer distance, lower worst-case ambiguity
+    // Score this reading: more tags and closer distance is better, higher ambiguity is worse
     double score = (in.tagCount * 2.0) - (in.avgTagDistance * 0.4) - (in.worstTagAmbiguity * 3.0);
 
     return new VisionCandidate(pose, in.captureTimestamp, stdDevs, score, in.tagCount);
   }
 
   /**
-   * Logs camera-to-tag ray pairs as a {@code Pose3d[]} for AdvantageScope visualization. The array
-   * alternates [cameraPose, tagPose, cameraPose, tagPose, ...] so that configuring it as a
-   * "Trajectory" in AdvantageScope draws lines from the camera to each detected tag.
+   * Logs lines from each camera to its detected tags for AdvantageScope visualization. The array
+   * alternates camera pose and tag pose so AdvantageScope can draw them as rays.
    */
   private void logTagRays(int i, String cameraName) {
     if (i >= robotToCameras.length) return;
@@ -270,9 +262,7 @@ public class Vision extends SubsystemBase {
         && pose.getY() < Constants.FIELD_WIDTH_METERS;
   }
 
-  // ---------------------------------------------------------------------------
-  // Internal record
-  // ---------------------------------------------------------------------------
+  // Holds data for one accepted camera reading to compare against other cameras
 
   private static class VisionCandidate {
     final Pose2d pose;

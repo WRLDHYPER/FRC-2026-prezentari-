@@ -72,15 +72,15 @@ public class RobotContainer {
   // maple-sim drivetrain (non-null only in SIM mode)
   private SwerveDriveSimulation driveSimulation = null;
 
-  // Hopper deploy progress: 0.0 = fully retracted, 1.0 = fully extended. Latches at its maximum
-  // so the hopper smoothly follows the intake during first deployment, then stays extended.
+  // Tracks how far the hopper has extended (0.0 = retracted, 1.0 = fully out).
+  // This only increases, so the hopper stays extended after the first deployment.
   private double hopperExtendProgress = 0.0;
 
-  // Pre-allocated visualization arrays — avoids allocating new Pose3d[] every 20 ms.
+  // Pre-allocated so we don't create new Pose3d arrays every loop.
   private static final Pose3d[] ZEROED_COMPONENT_POSES = {new Pose3d(), new Pose3d(), new Pose3d()};
   private final Pose3d[] finalComponentPoses = new Pose3d[3];
 
-  // Stored so Vision can poll isScheduled() for its shoot-reseed logic.
+  // Stored so Vision can check if a ShootCommand is running.
   private ShootCommand shootCommand = null;
 
   // Controller
@@ -132,7 +132,7 @@ public class RobotContainer {
                 new ModuleIOSim(driveSimulation.getModules()[2]),
                 new ModuleIOSim(driveSimulation.getModules()[3]),
                 driveSimulation::setSimulationWorldPose);
-        // Sync odometry to the simulation's spawn pose (odometry defaults to (0,0,0°))
+        // Match odometry to the spawn pose since it defaults to (0,0,0)
         drive.setPose(new Pose2d(3, 3, new Rotation2d()));
         IntakeIOSim intakeIOSim = new IntakeIOSim(driveSimulation);
         intake = new Intake(intakeIOSim);
@@ -195,7 +195,7 @@ public class RobotContainer {
   }
 
   private void configureButtonBindings() {
-    // Default command, normal field-relative drive (rotation capped at 70%)
+    // Default command, normal field-relative drive
     drive.setDefaultCommand(
         DriveCommands.joystickDrive(
             drive,
@@ -203,7 +203,7 @@ public class RobotContainer {
             () -> -controller.getLeftX(),
             () -> -controller.getRightX() * 0.8));
 
-    // R1: heading lock to nearest cardinal parallel to field walls (0° or 180°), XY still active
+    // Heading lock to nearest cardinal parallel to field walls (0 or 180 degrees), XY still active
     controller
         .R1()
         .whileTrue(
@@ -221,23 +221,24 @@ public class RobotContainer {
     // Intake controls
     // Deploy intake and start roller
     controller.cross().onTrue(Commands.runOnce(intake::deploy, intake));
-    // Stop roller and retract intake to stowed
+    // Stop roller and partially stow the intake
     controller.triangle().onTrue(Commands.runOnce(intake::partialStow, intake));
 
+    // Manual start/stop for feeder and roller floor
     controller.circle().onTrue(Commands.runOnce(feeder::runForward, feeder));
     controller.circle().onTrue(Commands.runOnce(rollerFloor::runForward, rollerFloor));
     controller.square().onTrue(Commands.runOnce(feeder::stop, feeder));
     controller.square().onTrue(Commands.runOnce(rollerFloor::stop, rollerFloor));
-    // D-pad up: apply manual RPS + hood angle from dashboard ("/Shooter/Tuning/ManualRPS",
-    // "/Hood/Tuning/ManualAngle")
+
+    // Manual start/stop for shooter and hood,
+    // based on dashboard submited values - for tunning
     controller.povUp().onTrue(Commands.runOnce(shooter::runManualVelocity, shooter));
     controller.povUp().onTrue(Commands.runOnce(hood::setManualAngle, hood));
     controller.povDown().onTrue(Commands.runOnce(shooter::stop, shooter));
     controller.povDown().onTrue(Commands.runOnce(() -> hood.setAngle(0.0), hood));
 
-    // Shoot: autoaim to hub, velocity-controlled shooter, run feeder while L1 is held
-    // XY translation remains active via left joystick; heading locks to hub.
-    // shootCommand is stored so Vision can poll isScheduled() for its shoot-reseed path.
+    // L1: aim at hub and shoot. Left joystick still controls XY movement.
+    // We store the command so Vision can check if shooting is active.
     shootCommand =
         new ShootCommand(
             drive,
@@ -250,7 +251,7 @@ public class RobotContainer {
             () -> -controller.getLeftX());
     controller.L1().whileTrue(shootCommand);
 
-    // Rumble controller for 0.3s when a shift is about to end (≤5s remaining in current shift)
+    // Rumble the controller for 0.3s when 5 seconds or less remain in the current shift
     new Trigger(
             () ->
                 DriverStation.isTeleopEnabled()
@@ -275,7 +276,7 @@ public class RobotContainer {
                 .ignoringDisable(true));
   }
 
-  /** Camera transforms in left, right, back order — matches the VisionIO constructor order. */
+  /** Returns camera transforms in left, right, back order to match the VisionIO constructor. */
   private static Transform3d[] cameraTransforms() {
     return new Transform3d[] {
       VisionConstants.ROBOT_TO_LIMELIGHT_LEFT,
@@ -284,23 +285,22 @@ public class RobotContainer {
     };
   }
 
-  /** Called every robot period to log 3D component poses for AdvantageScope visualization. */
+  /** Called every loop to update 3D component poses for AdvantageScope visualization. */
   public void updateVisualization() {
-    // Robot pose for AdvantageScope field/3D views
+    // Log robot pose for the AdvantageScope field view
     Logger.recordOutput("RobotPose", drive.getPose());
 
-    // Component 0: Intake pivot — 0 rot = deployed (down), ~0.33 rot = stowed (~120°)
+    // Component 0: Intake pivot (0 rot = deployed down, 0.33 rot = stowed)
     double intakeAngleRad = -intake.getPivotPosition() * 2 * Math.PI;
 
-    // Component 1: Hopper — tracks the pivot during first deployment, then permanently latches
-    // at its furthest-extended position. Retracting the arm later does not pull the hopper back.
+    // Component 1: Hopper - follows the intake out on first deploy, then stays extended
     hopperExtendProgress =
         Math.max(
             hopperExtendProgress,
             1.0 - intake.getPivotPosition() / IntakeConstants.PIVOT_STOWED_ROTATIONS);
     double hopperOffsetX = Math.max(0.0, Math.min(0.29, hopperExtendProgress * 0.29));
 
-    // Component 2: Hood — 0 rot = 0°, 1.4 rot = 32° physical angle
+    // Component 2: Hood (0 rot = stowed, 1.4 rot = 32 degrees physical angle)
     double hoodAngleRad = -hood.getPosition() * (32.0 / 1.4) * Math.PI / 180.0;
 
     Logger.recordOutput("ZeroedComponentPoses", ZEROED_COMPONENT_POSES);
@@ -311,15 +311,11 @@ public class RobotContainer {
     Logger.recordOutput("FinalComponentPoses", finalComponentPoses);
   }
 
-  /** Called each simulation period to log physics ground truth for AdvantageScope. */
+  /** Called each simulation period to log physics state for AdvantageScope. */
   public void updateSimulation() {
     if (driveSimulation == null) return;
     Logger.recordOutput("MapleSimRobotPose", driveSimulation.getSimulatedDriveTrainPose());
-    // Fuel accounting logs for debugging conservation.
-    // ArenaFuelCount = real static field pieces + in-flight projectiles + ~48 outpost virtual.
-    // FuelInAir = in-flight projectiles only (subset of ArenaFuelCount).
-    // IntakeBuffer = pieces contacted by intake but not yet transferred to robot hopper.
-    // Conservation: (ArenaFuelCount - FuelInAir) + RobotFuelCount + IntakeBuffer ≈ 192 (constant).
+    // Log fuel counts across the robot for debugging in sim
     Logger.recordOutput(
         "MapleSimFuelPositions", SimulatedArena.getInstance().getGamePiecesArrayByType("Fuel"));
     Logger.recordOutput(
@@ -330,9 +326,8 @@ public class RobotContainer {
   }
 
   /**
-   * Called from autonomousInit() to mark vision as seeded. PathPlanner will reset the pose to the
-   * path's starting position, so vision can immediately contribute Kalman corrections without
-   * waiting for a high-quality multi-tag forced reseed.
+   * Called at the start of auto to tell vision the pose has already been set. This lets vision
+   * start adding corrections right away instead of waiting.
    */
   public void notifyAutoStart() {
     vision.markSeeded();

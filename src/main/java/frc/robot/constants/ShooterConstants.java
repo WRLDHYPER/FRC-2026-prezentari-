@@ -9,11 +9,11 @@ public final class ShooterConstants {
   public static final double STATOR_CURRENT_LIMIT_AMPS = 100.0;
   public static final double FREE_SPEED_RPM = 5800;
 
-  // Velocity PID gains for TalonFX closed-loop (slot 0)
+  // Velocity PID gains (slot 0)
   public static final double VELOCITY_KP = 0.615;
   public static final double VELOCITY_KI = 0.07;
   public static final double VELOCITY_KD = 0.0;
   public static final double VELOCITY_KS = 0.27; // static friction (V)
-  public static final double VELOCITY_KV = 12.0 / (FREE_SPEED_RPM / 60); // 12 V / free_speed_rps
+  public static final double VELOCITY_KV = 12.0 / (FREE_SPEED_RPM / 60); // 12V / free speed in RPS
   public static final double VELOCITY_KA = 0.0; // acceleration feedforward
 }

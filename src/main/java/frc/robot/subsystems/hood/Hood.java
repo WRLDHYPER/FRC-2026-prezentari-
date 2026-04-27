@@ -11,8 +11,7 @@ public class Hood extends SubsystemBase {
   private final HoodIOInputsAutoLogged inputs = new HoodIOInputsAutoLogged();
   private double targetPositionRotations = 0.0;
 
-  // Live-tunable setpoint for LUT testing — edit in Elastic/ShuffleBoard under
-  // "/Hood/Tuning/ManualAngle"
+  // Manual angle setpoint for testing, editable in Elastic/ShuffleBoard under /Hood/Tuning/ManualAngle
   private final LoggedNetworkNumber manualAngle =
       new LoggedNetworkNumber("/Hood/Tuning/ManualAngle", 0.25);
 

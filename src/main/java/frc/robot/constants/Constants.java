@@ -5,8 +5,8 @@ import edu.wpi.first.apriltag.AprilTagFields;
 import edu.wpi.first.wpilibj.RobotBase;
 
 /**
- * Runtime mode used by AdvantageKit. Always REAL on a roboRIO. Change simMode to switch between SIM
- * (physics sim) and REPLAY (log replay) when running on a desktop.
+ * Runtime mode for AdvantageKit. Always REAL on the robot.
+ * Change simMode to SIM for physics simulation or REPLAY for log playback on desktop.
  */
 public final class Constants {
   public static final Mode simMode = Mode.SIM;

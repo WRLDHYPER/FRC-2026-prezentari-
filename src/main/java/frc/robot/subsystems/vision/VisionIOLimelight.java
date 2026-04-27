@@ -16,7 +16,7 @@ import java.util.List;
  * NetworkTables.
  */
 public class VisionIOLimelight implements VisionIO {
-  // Field layout for resolving tag IDs to 3D poses (used for visualization only)
+  // Used to look up tag positions for visualization only
   private static final AprilTagFieldLayout FIELD_LAYOUT;
 
   static {
@@ -29,36 +29,33 @@ public class VisionIOLimelight implements VisionIO {
     FIELD_LAYOUT = layout;
   }
 
-  // rawfiducials stride: each tag contributes 7 doubles [id, txnc, tync, ta, distCam, distRobot,
-  // ambiguity]
+  // Each tag in rawfiducials has 7 values: id, txnc, tync, ta, distCam, distRobot, ambiguity
   private static final int RAW_FIDUCIALS_STRIDE = 7;
 
-  // Reused default — avoids allocating a new double[] on every NT get() call.
+  // Reused empty array to avoid creating a new one on every NetworkTables read
   private static final double[] EMPTY_DOUBLE_ARRAY = {};
 
   private final String name;
   private final NetworkTable table;
 
-  // NT entries for reading pose data
+  // NetworkTables entries for reading pose data
   private final DoubleArrayEntry botposeEntry;
   private final DoubleEntry tvEntry;
-  // rawfiducials: per-tag data array (firmware 2025+)
+  // Per-tag data array from the Limelight
   private final DoubleArrayEntry rawFiducialsEntry;
 
-  // NT entry for sending robot orientation to Limelight (required for MegaTag2)
+  // NT entry for sending robot orientation to Limelight (needed for MegaTag2)
   private final DoubleArrayEntry orientationEntry;
 
-  // Reused orientation buffer — avoids allocating a new double[6] every setRobotOrientation call.
+  // Reused buffers to avoid allocations every loop
   private final double[] orientationBuf = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-  // Reused tag pose list — cleared and repopulated each updateInputs call.
   private final List<Pose3d> tagPosesBuf = new ArrayList<>();
 
   public VisionIOLimelight(String name) {
     this.name = name;
     table = NetworkTableInstance.getDefault().getTable(name);
 
-    // botpose_wpiblue: [x, y, z, roll, pitch, yaw, latency_ms, tagCount, tagSpan, avgDist,
-    // avgAmbiguity]
+    // botpose_wpiblue contains: x, y, z, roll, pitch, yaw, latency_ms, tagCount, tagSpan, avgDist, avgAmbiguity
     botposeEntry = table.getDoubleArrayTopic("botpose_wpiblue").getEntry(new double[] {});
     tvEntry = table.getDoubleTopic("tv").getEntry(0.0);
     rawFiducialsEntry = table.getDoubleArrayTopic("rawfiducials").getEntry(new double[] {});
@@ -71,20 +68,18 @@ public class VisionIOLimelight implements VisionIO {
     double tv = tvEntry.get(0.0);
 
     inputs.hasTarget = tv > 0.5;
-    // Consider connected if the NT entry has been updated at least once
+    // If the entry has ever been updated, the Limelight is connected
     inputs.connected = botposeEntry.getLastChange() > 0;
 
     if (inputs.hasTarget && botpose.length >= 7) {
       inputs.poseX = botpose[0];
       inputs.poseY = botpose[1];
-      // botpose[2] = z (ignored for 2D pose estimation)
-      // botpose[3,4] = roll, pitch (ignored)
+      // botpose[2] = z, botpose[3,4] = roll and pitch, all ignored for 2D estimation
       inputs.poseYawDegrees = botpose[5];
-      inputs.latencySeconds = botpose[6] / 1000.0; // convert ms to seconds
+      inputs.latencySeconds = botpose[6] / 1000.0; // ms to seconds
       inputs.captureTimestamp = Timer.getFPGATimestamp() - inputs.latencySeconds;
 
-      // Extended botpose_wpiblue array (firmware 2025+):
-      // index 7 = tagCount, index 9 = avgDist, index 10 = avg ambiguity
+      // Extended array: index 7 = tagCount, index 9 = avgDist, index 10 = avgAmbiguity
       if (botpose.length >= 8) {
         inputs.tagCount = (int) botpose[7];
       }
@@ -101,8 +96,7 @@ public class VisionIOLimelight implements VisionIO {
       inputs.captureTimestamp = Timer.getFPGATimestamp();
     }
 
-    // Parse rawfiducials: [id, txnc, tync, ta, distCam, distRobot, ambiguity] per tag.
-    // Compute worst-case (max) ambiguity and resolve tag poses for visualization.
+    // Read raw fiducials and find the worst ambiguity. Also grab tag poses for visualization.
     double[] raw = rawFiducialsEntry.get(EMPTY_DOUBLE_ARRAY);
     double worstAmbiguity = 0.0;
     tagPosesBuf.clear();
@@ -121,14 +115,14 @@ public class VisionIOLimelight implements VisionIO {
   @Override
   public void setRobotOrientation(
       double yawDegrees, double yawRateDegPerSec, double pitchDegrees, double rollDegrees) {
-    // MegaTag2 requires robot orientation: [yaw, yawRate, pitch, pitchRate, roll, rollRate]
-    // Sending real pitch and roll lets MegaTag2 compensate for camera tilt on ramps/bumps.
+    // MegaTag2 needs [yaw, yawRate, pitch, pitchRate, roll, rollRate].
+    // Sending pitch and roll helps it correct for camera tilt on ramps.
     orientationBuf[0] = yawDegrees;
     orientationBuf[1] = yawRateDegPerSec;
     orientationBuf[2] = pitchDegrees;
-    // orientationBuf[3] = pitchRate (leave 0 — not available from Pigeon2 simple read)
+    // orientationBuf[3] = pitchRate (not available, leave 0)
     orientationBuf[4] = rollDegrees;
-    // orientationBuf[5] = rollRate (leave 0)
+    // orientationBuf[5] = rollRate (not available, leave 0)
     orientationEntry.set(orientationBuf);
   }
 

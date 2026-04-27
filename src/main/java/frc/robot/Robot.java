@@ -15,7 +15,7 @@ import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
-/** Main robot class. Handles AdvantageKit logger setup and delegates to RobotContainer. */
+/** Main robot class. Sets up the AdvantageKit logger and creates RobotContainer. */
 public class Robot extends LoggedRobot {
   private Command autonomousCommand;
   private RobotContainer robotContainer;
@@ -43,7 +43,7 @@ public class Robot extends LoggedRobot {
     switch (Constants.currentMode) {
       case REAL:
         // Running on a real robot, publish to NT4 for live AdvantageScope monitoring.
-        // WPILOGWriter disabled — uncomment to re-enable logging to storage.
+        // Uncomment the next line to also log to a USB drive.
         // Logger.addDataReceiver(new WPILOGWriter("/V/logs"));
         Logger.addDataReceiver(new NT4Publisher());
         break;
@@ -65,10 +65,8 @@ public class Robot extends LoggedRobot {
     // Start AdvantageKit logger
     Logger.start();
 
-    // Disable LiveWindow telemetry: WPILib auto-registers every TalonFX/SparkFlex/CANcoder with
-    // LiveWindow, causing SmartDashboard.updateValues() to flush large NT4 payloads each cycle
-    // (observed: 13ms spikes → loop overruns). Our targeted NT4 publishers in Drive.java are
-    // unaffected because they bypass LiveWindow entirely.
+    // Disable LiveWindow to prevent SmartDashboard from sending large NT4 updates every loop.
+    // This was causing loop overruns. We use our own publishers in Drive.java instead.
     LiveWindow.disableAllTelemetry();
 
     // Instantiate RobotContainer to set up subsystems and button bindings
@@ -103,9 +101,8 @@ public class Robot extends LoggedRobot {
   /** Runs the autonomous command selected in RobotContainer. */
   @Override
   public void autonomousInit() {
-    // Mark vision as seeded so it can contribute Kalman corrections immediately.
-    // PathPlanner will reset the pose to the path's starting position this cycle,
-    // so there's no need to wait for a high-quality multi-tag forced reseed.
+    // Tell vision the pose is already set so it can start adding corrections right away.
+    // PathPlanner resets the pose to the path start, so no extra vision seeding is needed.
     robotContainer.notifyAutoStart();
 
     autonomousCommand = robotContainer.getAutonomousCommand();

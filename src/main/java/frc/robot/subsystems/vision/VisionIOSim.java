@@ -15,14 +15,11 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 /**
- * Vision IO simulation implementation. Uses the robot's true pose from maple-sim and raycasts
- * against the WPILib AprilTag field layout to produce realistic vision measurements with noise.
- *
- * <p>NOTE: WPILib 2026 ships with the 2025 Reefscape layout as {@code kDefaultField}. Update to the
- * 2026 field layout once it is available in WPILib.
+ * Simulated vision IO. Uses the true robot pose from maple-sim and checks which AprilTags
+ * are in view to produce realistic measurements with added noise.
  */
 public class VisionIOSim implements VisionIO {
-  // Loaded once for all instances; null if loading fails (disables sim vision gracefully)
+  // Loaded once. If loading fails, sim vision is silently disabled.
   private static final AprilTagFieldLayout FIELD_LAYOUT;
 
   static {
@@ -49,10 +46,8 @@ public class VisionIOSim implements VisionIO {
   private final Random random = new Random();
 
   /**
-   * @param robotPoseSupplier Supplier of the robot's true 2D pose (from maple-sim
-   *     SwerveDriveSimulation).
-   * @param robotToCamera Transform from robot center to camera (position + facing direction in
-   *     robot frame).
+   * @param robotPoseSupplier Supplies the true simulated robot pose.
+   * @param robotToCamera Transform from robot center to camera position and direction.
    */
   public VisionIOSim(Supplier<Pose2d> robotPoseSupplier, Transform3d robotToCamera) {
     this.robotPoseSupplier = robotPoseSupplier;
@@ -65,7 +60,7 @@ public class VisionIOSim implements VisionIO {
   public void updateInputs(VisionIOInputs inputs) {
     if (FIELD_LAYOUT == null) return;
 
-    // Compute camera pose in field frame from ground-truth robot pose
+    // Get camera position in the field using the true robot pose
     Pose3d robotPose = new Pose3d(robotPoseSupplier.get());
     Pose3d cameraPose = robotPose.transformBy(robotToCamera);
 
@@ -78,17 +73,16 @@ public class VisionIOSim implements VisionIO {
       double distance = cameraPose.getTranslation().getDistance(tagPose.getTranslation());
       if (distance > VisionConstants.MAX_DETECTION_DISTANCE_METERS) continue;
 
-      // Tag facing check: the tag's local +X axis is its outward normal. If that normal has a
-      // negative dot product with the tag-to-camera vector, the tag is facing away.
+      // Skip if the tag is facing away from the camera
       Translation3d tagNormal = new Translation3d(1, 0, 0).rotateBy(tagPose.getRotation());
       Translation3d tagToCamera = cameraPose.getTranslation().minus(tagPose.getTranslation());
       double facingDot =
           tagNormal.getX() * tagToCamera.getX()
               + tagNormal.getY() * tagToCamera.getY()
               + tagNormal.getZ() * tagToCamera.getZ();
-      if (facingDot <= 0.0) continue; // tag face is pointing away from camera
+      if (facingDot <= 0.0) continue;
 
-      // FOV check: express tag in camera frame (+X = forward, +Y = left, +Z = up).
+      // Skip if the tag is outside the camera's field of view
       Pose3d tagInCamera = tagPose.relativeTo(cameraPose);
       if (tagInCamera.getX() <= 0.0) continue; // behind camera
 
@@ -109,10 +103,10 @@ public class VisionIOSim implements VisionIO {
       return;
     }
 
-    // Reconstruct robot pose from camera pose (inverse of the forward transform)
+    // Get the estimated robot pose from the camera pose
     Pose3d estimatedRobotPose = cameraPose.transformBy(robotToCamera.inverse());
 
-    // Scale noise by average tag distance — use a plain loop to avoid Stream allocation.
+    // Add more noise when tags are farther away
     double totalDist = 0.0;
     for (int j = 0; j < visible.size(); j++) {
       totalDist += cameraPose.getTranslation().getDistance(visible.get(j).pose.getTranslation());
@@ -135,7 +129,7 @@ public class VisionIOSim implements VisionIO {
             + random.nextGaussian() * HEADING_NOISE_DEG;
     inputs.tagCount = visible.size();
     inputs.avgTagDistance = avgDist;
-    inputs.tagAmbiguity = 0.0; // unambiguous in sim
+    inputs.tagAmbiguity = 0.0; // no ambiguity in sim
     inputs.worstTagAmbiguity = 0.0;
     inputs.latencySeconds = LATENCY_SECONDS;
     inputs.captureTimestamp = Timer.getFPGATimestamp() - LATENCY_SECONDS;

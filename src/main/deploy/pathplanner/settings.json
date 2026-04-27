@@ -4,7 +4,11 @@
   "holonomicMode": true,
   "pathFolders": [
     "A)TrenchRight",
-    "B)TrenchLeft"
+    "B)TrenchLeft",
+    "D)SafeTrenchLeft",
+    "C)SafeTrenchRight",
+    "E)UnderTrenchRight",
+    "F)UnderTrenchLeft"
   ],
   "autoFolders": [],
   "defaultMaxVel": 4.0,

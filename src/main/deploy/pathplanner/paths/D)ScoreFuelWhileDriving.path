@@ -1,0 +1,54 @@
+{
+  "version": "2025.0",
+  "waypoints": [
+    {
+      "anchor": {
+        "x": 3.25,
+        "y": 5.569
+      },
+      "prevControl": null,
+      "nextControl": {
+        "x": 3.25,
+        "y": 5.897708079301609
+      },
+      "isLocked": false,
+      "linkedName": "D)2.CrossBump"
+    },
+    {
+      "anchor": {
+        "x": 3.25,
+        "y": 7.369
+      },
+      "prevControl": {
+        "x": 3.25,
+        "y": 6.499065589044187
+      },
+      "nextControl": null,
+      "isLocked": false,
+      "linkedName": "D)3.ScoreFuel1"
+    }
+  ],
+  "rotationTargets": [],
+  "constraintZones": [],
+  "pointTowardsZones": [],
+  "eventMarkers": [],
+  "globalConstraints": {
+    "maxVelocity": 4.0,
+    "maxAcceleration": 3.5,
+    "maxAngularVelocity": 540.0,
+    "maxAngularAcceleration": 720.0,
+    "nominalVoltage": 12.2,
+    "unlimited": false
+  },
+  "goalEndState": {
+    "velocity": 0,
+    "rotation": 180.0
+  },
+  "reversed": false,
+  "folder": "D)SafeTrenchLeft",
+  "idealStartingState": {
+    "velocity": 0,
+    "rotation": 132.0
+  },
+  "useDefaultConstraints": true
+}

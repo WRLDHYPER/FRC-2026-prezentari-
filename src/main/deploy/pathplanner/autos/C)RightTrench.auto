@@ -1,0 +1,61 @@
+{
+  "version": "2025.0",
+  "command": {
+    "type": "sequential",
+    "data": {
+      "commands": [
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)StartAndSweep"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)CrossBump"
+          }
+        },
+        {
+          "type": "named",
+          "data": {
+            "name": "ShootCommand"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)ScoreFuelWhileDriving"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)SecondSweep"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)CrossBump"
+          }
+        },
+        {
+          "type": "named",
+          "data": {
+            "name": "ShootCommand"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)ScoreFuelWhileDriving"
+          }
+        }
+      ]
+    }
+  },
+  "resetOdom": true,
+  "folder": null,
+  "choreoAuto": false
+}

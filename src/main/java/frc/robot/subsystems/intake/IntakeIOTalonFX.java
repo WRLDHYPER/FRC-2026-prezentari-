@@ -1,11 +1,11 @@
 package frc.robot.subsystems.intake;
 
 import static frc.robot.util.PhoenixUtil.*;
-
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.CANcoder;
@@ -13,6 +13,7 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
+import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.SensorDirectionValue;
 import edu.wpi.first.math.filter.Debouncer;
@@ -31,6 +32,7 @@ import frc.robot.constants.IntakeConstants;
 public class IntakeIOTalonFX implements IntakeIO {
   private final TalonFX pivotMotor;
   private final TalonFX rollerMotor;
+  private final TalonFX rollerFollowerMotor;
   private final CANcoder pivotEncoder;
 
   // Pivot control requests
@@ -63,6 +65,8 @@ public class IntakeIOTalonFX implements IntakeIO {
   public IntakeIOTalonFX() {
     pivotMotor = new TalonFX(DeviceConstants.Intake.PIVOT_MOTOR_ID, Constants.CANIVORE_BUS);
     rollerMotor = new TalonFX(DeviceConstants.Intake.ROLLER_MOTOR_ID, Constants.RIO_BUS);
+    rollerFollowerMotor =
+        new TalonFX(DeviceConstants.Intake.ROLLER_FOLLOWER_MOTOR_ID, Constants.RIO_BUS);
     pivotEncoder = new CANcoder(DeviceConstants.Intake.PIVOT_CANCODER_ID, Constants.CANIVORE_BUS);
 
     // Configure CANcoder
@@ -106,6 +110,9 @@ public class IntakeIOTalonFX implements IntakeIO {
         IntakeConstants.ROLLER_STATOR_CURRENT_LIMIT_AMPS;
     rollerConfig.CurrentLimits.StatorCurrentLimitEnable = true;
     tryUntilOk(5, () -> rollerMotor.getConfigurator().apply(rollerConfig, 0.25));
+    tryUntilOk(5, () -> rollerFollowerMotor.getConfigurator().apply(rollerConfig, 0.25));
+    rollerFollowerMotor.setControl(
+        new Follower(DeviceConstants.Intake.ROLLER_MOTOR_ID, MotorAlignmentValue.Opposed));
 
     // Assign and configure status signals
     pivotPosition = pivotMotor.getPosition();
@@ -130,6 +137,7 @@ public class IntakeIOTalonFX implements IntakeIO {
         rollerCurrent);
     pivotMotor.optimizeBusUtilization();
     rollerMotor.optimizeBusUtilization();
+    rollerFollowerMotor.optimizeBusUtilization();
   }
 
   @Override

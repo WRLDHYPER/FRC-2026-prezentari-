@@ -6,6 +6,7 @@ public final class DeviceConstants {
   public static final class Intake {
     public static final int PIVOT_MOTOR_ID = 61; // CANivore "ctre"
     public static final int ROLLER_MOTOR_ID = 1; // RoboRIO
+    public static final int ROLLER_FOLLOWER_MOTOR_ID = 2; // RoboRIO
     public static final int PIVOT_CANCODER_ID = 60; // CANivore "ctre"
   }
 

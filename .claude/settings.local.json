@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew build)",
+      "Bash(JAVA_HOME=\"C:/Users/Public/wpilib/2026/jdk\" ./gradlew build)",
+      "Bash(JAVA_HOME=\"C:/Users/Public/wpilib/2026/jdk\" ./gradlew dependencies)",
+      "Read(//c/Users/Public/wpilib/2026/**)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:api.ctr-electronics.com)",
+      "WebFetch(domain:docs.revrobotics.com)",
+      "WebFetch(domain:maven.ctr-electronics.com)",
+      "WebFetch(domain:maven.revrobotics.com)",
+      "WebFetch(domain:shenzhen-robotics-alliance.github.io)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(curl -s \"https://api.github.com/repos/Shenzhen-Robotics-Alliance/maple-sim/git/trees/main?recursive=1\")",
+      "Bash(python3 -c \"import json,sys; data=json.load\\(sys.stdin\\); [print\\(item['path']\\) for item in data.get\\('tree',[]\\) if item['path'].endswith\\('.java'\\)]\")",
+      "Bash(python3 -c \"import json,sys; data=json.load\\(sys.stdin\\); print\\(list\\(data.keys\\(\\)\\)[:5]\\); print\\(len\\(data.get\\('tree',[]\\)\\)\\)\")",
+      "Bash(\"C:/Users/Public/wpilib/2026/jdk/bin/jar\" tf \"c:/Users/LNI/.gradle/caches/modules-2/files-2.1/org.ironmaple/maplesim-java/0.4.0-beta/b485a8068ee93b1f8e56caddfe2c477029f41b30/maplesim-java-0.4.0-beta-sources.jar\")",
+      "Bash(\"C:/Users/Public/wpilib/2026/jdk/bin/jar\" xf \"c:/Users/LNI/.gradle/caches/modules-2/files-2.1/org.ironmaple/maplesim-java/0.4.0-beta/b485a8068ee93b1f8e56caddfe2c477029f41b30/maplesim-java-0.4.0-beta-sources.jar\" -C /tmp org/ironmaple/simulation/IntakeSimulation.java)",
+      "Bash(\"C:/Users/Public/wpilib/2026/jdk/bin/jar\" --extract --file=\"c:/Users/LNI/.gradle/caches/modules-2/files-2.1/org.ironmaple/maplesim-java/0.4.0-beta/b485a8068ee93b1f8e56caddfe2c477029f41b30/maplesim-java-0.4.0-beta-sources.jar\" org/ironmaple/simulation/IntakeSimulation.java)",
+      "Bash(\"C:/Users/Public/wpilib/2026/jdk/bin/jar\" --extract --file=\"c:/Users/LNI/.gradle/caches/modules-2/files-2.1/org.ironmaple/maplesim-java/0.4.0-beta/b485a8068ee93b1f8e56caddfe2c477029f41b30/maplesim-java-0.4.0-beta-sources.jar\" org/ironmaple/simulation/gamepieces/GamePieceProjectile.java)",
+      "Bash(\"C:/Users/Public/wpilib/2026/jdk/bin/jar\" --extract --file=\"c:/Users/LNI/.gradle/caches/modules-2/files-2.1/org.ironmaple/maplesim-java/0.4.0-beta/b485a8068ee93b1f8e56caddfe2c477029f41b30/maplesim-java-0.4.0-beta-sources.jar\" org/ironmaple/simulation/seasonspecific/rebuilt2026/RebuiltFuelOnFly.java)",
+      "Bash(\"C:/Users/Public/wpilib/2026/jdk/bin/jar\" --extract --file=\"c:/Users/LNI/.gradle/caches/modules-2/files-2.1/org.ironmaple/maplesim-java/0.4.0-beta/b485a8068ee93b1f8e56caddfe2c477029f41b30/maplesim-java-0.4.0-beta-sources.jar\" org/ironmaple/simulation/seasonspecific/rebuilt2026/RebuiltHub.java)"
+    ]
+  }
+}

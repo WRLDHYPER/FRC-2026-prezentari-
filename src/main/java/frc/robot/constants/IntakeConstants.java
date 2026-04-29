@@ -17,7 +17,7 @@ public final class IntakeConstants {
   public static final double PIVOT_AT_GOAL_TOLERANCE_ROTATIONS = 0.02;
 
   // CANcoder absolute offset
-  public static final double CANCODER_OFFSET_ROTATIONS = -0.146484375;
+  public static final double CANCODER_OFFSET_ROTATIONS = -0.123046875;
 
   // MotionMagic PID gains for the pivot (Slot 0)
   public static final double PIVOT_KP = 90.0;

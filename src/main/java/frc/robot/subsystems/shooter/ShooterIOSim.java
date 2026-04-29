@@ -44,8 +44,8 @@ public class ShooterIOSim implements ShooterIO {
   /** Gravity in m/s^2. */
   private static final double GRAVITY = 9.81;
   /**
-   * Fallback launch angle when no valid solution exists. 45 degrees gives the best range
-   * and is used when the shooter is still spinning up.
+   * Fallback launch angle when no valid solution exists. 45 degrees gives the best range and is
+   * used when the shooter is still spinning up.
    */
   private static final double FALLBACK_PITCH_DEGREES = 45.0;
   /** How far the shooter is from the robot center along the robot X axis in meters. */
@@ -137,9 +137,8 @@ public class ShooterIOSim implements ShooterIO {
   }
 
   /**
-   * Launches the given number of fuel pieces toward the hub.
-   * The hub automatically ejects pieces back to the field when scored, so no extra
-   * respawn logic is needed here.
+   * Launches the given number of fuel pieces toward the hub. The hub automatically ejects pieces
+   * back to the field when scored, so no extra respawn logic is needed here.
    */
   private void launchVolley(double shooterRPS, int count) {
     Pose2d robotPose = robotPoseSupplier.get();
@@ -190,9 +189,9 @@ public class ShooterIOSim implements ShooterIO {
   }
 
   /**
-   * Calculates the shallow launch angle in radians needed to reach the target.
-   * Uses projectile physics to solve for the angle. Falls back to 45 degrees if
-   * no valid solution exists (speed too low to reach the target).
+   * Calculates the shallow launch angle in radians needed to reach the target. Uses projectile
+   * physics to solve for the angle. Falls back to 45 degrees if no valid solution exists (speed too
+   * low to reach the target).
    */
   private static double computeLowArcAngle(double speed, double horizDist, double deltaH) {
     double A = GRAVITY * horizDist * horizDist / (2.0 * speed * speed);

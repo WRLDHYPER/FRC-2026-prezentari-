@@ -121,7 +121,10 @@ public class IntakeIOSim implements IntakeIO {
     return robotFuelCount;
   }
 
-  /** Removes up to the given number of fuel pieces from the robot hopper. Returns how many were removed. */
+  /**
+   * Removes up to the given number of fuel pieces from the robot hopper. Returns how many were
+   * removed.
+   */
   public int consumeGamePieces(int count) {
     int consumed = Math.min(count, robotFuelCount);
     robotFuelCount -= consumed;

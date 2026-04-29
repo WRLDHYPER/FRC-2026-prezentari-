@@ -2,6 +2,8 @@ package frc.robot.subsystems.intake;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.IntakeConstants;
+import org.littletonrobotics.junction.AutoLogOutput;
+import org.littletonrobotics.junction.Logger;
 
 /** Intake subsystem with a pivoting arm (TalonFX + FusedCANcoder) and a roller (TalonFX). */
 public class Intake extends SubsystemBase {
@@ -41,7 +43,7 @@ public class Intake extends SubsystemBase {
   @Override
   public void periodic() {
     io.updateInputs(inputs);
-    // Logger.processInputs("Intake", inputs);
+    Logger.processInputs("Intake", inputs);
 
     switch (state) {
       case STOWED:
@@ -51,7 +53,7 @@ public class Intake extends SubsystemBase {
 
       case DEPLOYING:
         io.setPivotPosition(IntakeConstants.PIVOT_DEPLOYED_ROTATIONS);
-        io.setRollerVoltage(0.0);
+        io.setRollerVoltage(IntakeConstants.ROLLER_INTAKE_VOLTS);
         if (isPivotNear(IntakeConstants.PIVOT_DEPLOYED_ROTATIONS)) {
           state = IntakeState.INTAKING;
         }
@@ -171,7 +173,7 @@ public class Intake extends SubsystemBase {
     return state == IntakeState.INTAKING || state == IntakeState.DEPLOYED_IDLE;
   }
 
-  // @AutoLogOutput(key = "Intake/PivotPositionRotations")
+  @AutoLogOutput(key = "Intake/PivotPositionRotations")
   public double getPivotPosition() {
     return inputs.pivotPositionRotations;
   }
@@ -186,9 +188,19 @@ public class Intake extends SubsystemBase {
     return inputs.intakeBufferCount;
   }
 
-  // @AutoLogOutput(key = "Intake/State")
+  @AutoLogOutput(key = "Intake/State")
   public String getStateString() {
     return state.toString();
+  }
+
+  @AutoLogOutput(key = "Intake/GoalPositionRotations")
+  public double getPivotGoal() {
+    return switch (state) {
+      case STOWED, RETRACTING -> IntakeConstants.PIVOT_STOWED_ROTATIONS;
+      case DEPLOYING, INTAKING, DEPLOYED_IDLE -> IntakeConstants.PIVOT_DEPLOYED_ROTATIONS;
+      case PARTIAL_STOWING, PARTIAL_STOWED -> IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS;
+      case SLOW_PARTIAL_STOWING -> slowRetractTarget;
+    };
   }
 
   private boolean isPivotNear(double targetRotations) {

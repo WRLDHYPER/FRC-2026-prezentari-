@@ -21,9 +21,9 @@ import frc.robot.constants.DeviceConstants;
 import frc.robot.constants.ShooterConstants;
 
 /**
- * Shooter IO for 4 Kraken X60 TalonFX motors. One leader, one same-direction follower,
- * and two reverse followers. All motors run on the RoboRIO CAN bus.
- * PID gains are in ShooterConstants and can be changed there and redeployed.
+ * Shooter IO for 4 Kraken X60 TalonFX motors. One leader, one same-direction follower, and two
+ * reverse followers. All motors run on the RoboRIO CAN bus. PID gains are in ShooterConstants and
+ * can be changed there and redeployed.
  */
 public class ShooterIOTalonFX implements ShooterIO {
   private final TalonFX leader;
@@ -106,16 +106,15 @@ public class ShooterIOTalonFX implements ShooterIO {
 
   @Override
   public void updateInputs(ShooterIOInputs inputs) {
-    var leaderStatus =
-        BaseStatusSignal.refreshAll(leaderVelocity, leaderAppliedVolts, leaderCurrent);
-    var f1Status = BaseStatusSignal.refreshAll(follower1Current);
-    var f2Status = BaseStatusSignal.refreshAll(follower2Current);
-    var f3Status = BaseStatusSignal.refreshAll(follower3Current);
-
-    inputs.connected[0] = leaderConnectedDebounce.calculate(leaderStatus.isOK());
-    inputs.connected[1] = follower1ConnectedDebounce.calculate(f1Status.isOK());
-    inputs.connected[2] = follower2ConnectedDebounce.calculate(f2Status.isOK());
-    inputs.connected[3] = follower3ConnectedDebounce.calculate(f3Status.isOK());
+    inputs.connected[0] =
+        leaderConnectedDebounce.calculate(
+            BaseStatusSignal.isAllGood(leaderVelocity, leaderAppliedVolts, leaderCurrent));
+    inputs.connected[1] =
+        follower1ConnectedDebounce.calculate(BaseStatusSignal.isAllGood(follower1Current));
+    inputs.connected[2] =
+        follower2ConnectedDebounce.calculate(BaseStatusSignal.isAllGood(follower2Current));
+    inputs.connected[3] =
+        follower3ConnectedDebounce.calculate(BaseStatusSignal.isAllGood(follower3Current));
 
     inputs.velocityRotPerSec = leaderVelocity.getValueAsDouble();
     inputs.appliedVolts = leaderAppliedVolts.getValueAsDouble();

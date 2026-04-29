@@ -26,6 +26,7 @@ import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.networktables.DoubleArrayPublisher;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.networktables.StructPublisher;
@@ -33,8 +34,6 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.smartdashboard.Field2d;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
@@ -49,6 +48,8 @@ import java.util.function.Consumer;
 import org.ironmaple.simulation.drivesims.COTS;
 import org.ironmaple.simulation.drivesims.configs.DriveTrainSimulationConfig;
 import org.ironmaple.simulation.drivesims.configs.SwerveModuleSimulationConfig;
+import org.littletonrobotics.junction.AutoLogOutput;
+import org.littletonrobotics.junction.Logger;
 
 public class Drive extends SubsystemBase {
   static final double ODOMETRY_FREQUENCY = 250.0;
@@ -152,8 +153,11 @@ public class Drive extends SubsystemBase {
           VecBuilder.fill(0.1, 0.1, 0.001), // odometry noise (state stddevs)
           VecBuilder.fill(0.9, 0.9, 0.9)); // vision default (overridden per addVisionMeasurement)
 
-  // NT4 publishers for the dashboard (only used in REAL mode)
+  // NT4 publishers for the dashboard
   private final StructPublisher<Pose2d> ntPose;
+  // Field2d-format publisher for Elastic — bypasses SmartDashboard Sendable framework entirely.
+  private final DoubleArrayPublisher ntElasticFieldPose;
+  private final double[] elasticFieldBuf = new double[3];
   private final StructArrayPublisher<SwerveModuleState> ntModuleStatesMeasured;
   private final StructArrayPublisher<SwerveModuleState> ntModuleStatesSetpoints;
   private final StructPublisher<ChassisSpeeds> ntChassisSpeedsMeasured;
@@ -162,9 +166,7 @@ public class Drive extends SubsystemBase {
   private final StructPublisher<Pose2d> ntTrajectorySetpoint;
   private SwerveModuleState[] lastSetpointStates = new SwerveModuleState[] {};
 
-  private final Field2d field2d = new Field2d();
-
-  // @AutoLogOutput(key = "SwerveStates/SetpointsOptimized")
+  @AutoLogOutput(key = "SwerveStates/SetpointsOptimized")
   private SwerveModuleState[] setpointsOptimized = new SwerveModuleState[] {};
 
   public Drive(
@@ -180,8 +182,6 @@ public class Drive extends SubsystemBase {
     modules[1] = new Module(frModuleIO, 1, TunerConstants.FrontRight);
     modules[2] = new Module(blModuleIO, 2, TunerConstants.BackLeft);
     modules[3] = new Module(brModuleIO, 3, TunerConstants.BackRight);
-
-    SmartDashboard.putData("Field", field2d);
 
     // Usage reporting for swerve template
     HAL.report(tResourceType.kResourceType_RobotDrive, tInstances.kRobotDriveSwerve_AdvantageKit);
@@ -201,10 +201,18 @@ public class Drive extends SubsystemBase {
         () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
         this);
     Pathfinding.setPathfinder(new LocalADStarAK());
-    // Set up NT4 publishers for the dashboard (REAL mode only)
-    if (Constants.currentMode == Mode.REAL) {
+    // Set up NT4 publishers for the dashboard
+    {
       NetworkTableInstance nt = NetworkTableInstance.getDefault();
       ntPose = nt.getStructTopic("Odometry/Robot", Pose2d.struct).publish();
+      // Publish Field2d-format pose for Elastic without going through SmartDashboard Sendable.
+      // Elastic recognizes SmartDashboard/Field as a Field2d source and shows it in the picker.
+      var fieldTable = nt.getTable("SmartDashboard").getSubTable("Field");
+      fieldTable.getStringTopic(".type").publish().set("Field2d");
+      ntElasticFieldPose = fieldTable.getDoubleArrayTopic("Robot").publish();
+    }
+    if (Constants.currentMode == Mode.REAL) {
+      NetworkTableInstance nt = NetworkTableInstance.getDefault();
       ntModuleStatesMeasured =
           nt.getStructArrayTopic("SwerveStates/Measured", SwerveModuleState.struct).publish();
       ntModuleStatesSetpoints =
@@ -217,7 +225,6 @@ public class Drive extends SubsystemBase {
       ntTrajectorySetpoint =
           nt.getStructTopic("Odometry/TrajectorySetpoint", Pose2d.struct).publish();
     } else {
-      ntPose = null;
       ntModuleStatesMeasured = null;
       ntModuleStatesSetpoints = null;
       ntChassisSpeedsMeasured = null;
@@ -256,7 +263,7 @@ public class Drive extends SubsystemBase {
   public void periodic() {
     odometryLock.lock(); // Prevents odometry updates while reading data
     gyroIO.updateInputs(gyroInputs);
-    // Logger.processInputs("Drive/Gyro", gyroInputs);
+    Logger.processInputs("Drive/Gyro", gyroInputs);
     for (var module : modules) {
       module.periodic();
     }
@@ -270,7 +277,7 @@ public class Drive extends SubsystemBase {
     }
 
     if (DriverStation.isDisabled()) {
-      // Logger.recordOutput("SwerveStates/Setpoints", new SwerveModuleState[] {});
+      Logger.recordOutput("SwerveStates/Setpoints", new SwerveModuleState[] {});
       lastSetpointStates = new SwerveModuleState[] {};
       setpointsOptimized = new SwerveModuleState[] {};
     }
@@ -307,11 +314,15 @@ public class Drive extends SubsystemBase {
     // Update gyro alert
     gyroDisconnectedAlert.set(!gyroInputs.connected && Constants.currentMode != Mode.SIM);
 
-    field2d.setRobotPose(getPose());
+    Pose2d pose = getPose();
+    ntPose.set(pose);
+    elasticFieldBuf[0] = pose.getX();
+    elasticFieldBuf[1] = pose.getY();
+    elasticFieldBuf[2] = pose.getRotation().getDegrees();
+    ntElasticFieldPose.set(elasticFieldBuf);
 
     // Publish targeted dashboard data (REAL mode only)
     if (Constants.currentMode == Mode.REAL) {
-      ntPose.set(getPose());
       ntModuleStatesMeasured.set(getModuleStates());
       ntModuleStatesSetpoints.set(lastSetpointStates);
       ntChassisSpeedsMeasured.set(getChassisSpeeds());
@@ -330,8 +341,8 @@ public class Drive extends SubsystemBase {
     SwerveDriveKinematics.desaturateWheelSpeeds(setpointStates, TunerConstants.kSpeedAt12Volts);
 
     // Log unoptimized setpoints and setpoint speeds
-    // Logger.recordOutput("SwerveStates/Setpoints", setpointStates);
-    // Logger.recordOutput("SwerveChassisSpeeds/Setpoints", discreteSpeeds);
+    Logger.recordOutput("SwerveStates/Setpoints", setpointStates);
+    Logger.recordOutput("SwerveChassisSpeeds/Setpoints", discreteSpeeds);
     if (ntChassisSpeedsSetpoints != null) ntChassisSpeedsSetpoints.set(discreteSpeeds);
     lastSetpointStates = setpointStates.clone();
 
@@ -377,7 +388,7 @@ public class Drive extends SubsystemBase {
   }
 
   /** Returns the module states (turn angles and drive velocities) for all of the modules. */
-  // @AutoLogOutput(key = "SwerveStates/Measured")
+  @AutoLogOutput(key = "SwerveStates/Measured")
   private SwerveModuleState[] getModuleStates() {
     for (int i = 0; i < 4; i++) {
       moduleStatesBuffer[i].speedMetersPerSecond = modules[i].getVelocityMetersPerSec();
@@ -396,7 +407,7 @@ public class Drive extends SubsystemBase {
   }
 
   /** Returns the measured chassis speeds of the robot. */
-  // @AutoLogOutput(key = "SwerveChassisSpeeds/Measured")
+  @AutoLogOutput(key = "SwerveChassisSpeeds/Measured")
   public ChassisSpeeds getChassisSpeeds() {
     return kinematics.toChassisSpeeds(getModuleStates());
   }
@@ -425,7 +436,7 @@ public class Drive extends SubsystemBase {
   }
 
   /** Returns the current odometry pose. */
-  // @AutoLogOutput(key = "Odometry/Robot")
+  @AutoLogOutput(key = "Odometry/Robot")
   public Pose2d getPose() {
     return poseEstimator.getEstimatedPosition();
   }

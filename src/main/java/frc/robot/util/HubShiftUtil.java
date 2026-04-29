@@ -9,16 +9,12 @@ import org.littletonrobotics.junction.Logger;
  * Tracks hub shift timing for the 2026 REBUILT game.
  *
  * <p>The FMS sends one character at the start of teleop: 'R' means Red goes inactive first
- * (inactive in Shifts 1 and 3, active in 2 and 4). 'B' is the same but for Blue.
- * If no data has been received yet, we treat the hub as active.
+ * (inactive in Shifts 1 and 3, active in 2 and 4). 'B' is the same but for Blue. If no data has
+ * been received yet, we treat the hub as active.
  *
- * <p>Match time counts down from 140 seconds:
- * above 130s = Transition (both hubs active)
- * 130 to 105s = Shift 1
- * 105 to 80s = Shift 2
- * 80 to 55s = Shift 3
- * 55 to 30s = Shift 4
- * below 30s = Endgame (both hubs active)
+ * <p>Match time counts down from 140 seconds: above 130s = Transition (both hubs active) 130 to
+ * 105s = Shift 1 105 to 80s = Shift 2 80 to 55s = Shift 3 55 to 30s = Shift 4 below 30s = Endgame
+ * (both hubs active)
  *
  * <p>Call update() from Robot.robotPeriodic().
  */
@@ -82,8 +78,8 @@ public class HubShiftUtil {
   }
 
   /**
-   * Returns seconds until our hub becomes active again, or -1 if already active
-   * or no more active windows are coming.
+   * Returns seconds until our hub becomes active again, or -1 if already active or no more active
+   * windows are coming.
    */
   public double getSecondsUntilNextActiveShift() {
     Alliance alliance = DriverStation.getAlliance().orElse(null);
@@ -123,8 +119,8 @@ public class HubShiftUtil {
   }
 
   /**
-   * Returns true if our alliance is active in Shifts 1 and 3.
-   * Returns false if FMS game data has not been received yet.
+   * Returns true if our alliance is active in Shifts 1 and 3. Returns false if FMS game data has
+   * not been received yet.
    */
   public boolean isActiveFirst() {
     if (!gameDataReceived) return false;

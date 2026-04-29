@@ -1,6 +1,7 @@
 package frc.robot.subsystems.shooter;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
 
 /** 4-inch drum shooter driven by four Kraken X60 TalonFX motors. */
@@ -10,7 +11,8 @@ public class Shooter extends SubsystemBase {
 
   private double velocitySetpointRPS = 0.0;
 
-  // Manual RPS setpoint for testing, editable in Elastic/ShuffleBoard under /Shooter/Tuning/ManualRPS
+  // Manual RPS setpoint for testing, editable in Elastic/ShuffleBoard under
+  // /Shooter/Tuning/ManualRPS
   private final LoggedNetworkNumber manualRPS =
       new LoggedNetworkNumber("/Shooter/Tuning/ManualRPS", 30.0);
 
@@ -21,10 +23,10 @@ public class Shooter extends SubsystemBase {
   @Override
   public void periodic() {
     io.updateInputs(inputs);
-    // Logger.processInputs("Shooter", inputs);
+    Logger.processInputs("Shooter", inputs);
 
-    // Logger.recordOutput("Shooter/VelocityRotPerSec", inputs.velocityRotPerSec);
-    // Logger.recordOutput("Shooter/VelocitySetpointRPS", velocitySetpointRPS);
+    Logger.recordOutput("Shooter/VelocityRotPerSec", inputs.velocityRotPerSec);
+    Logger.recordOutput("Shooter/VelocitySetpointRPS", velocitySetpointRPS);
   }
 
   /** Run motors at the specified voltage (open-loop). */

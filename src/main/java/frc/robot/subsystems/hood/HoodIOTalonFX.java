@@ -70,8 +70,9 @@ public class HoodIOTalonFX implements HoodIO {
 
   @Override
   public void updateInputs(HoodIOInputs inputs) {
-    var status = BaseStatusSignal.refreshAll(position, velocity, appliedVolts, current);
-    inputs.connected = connectedDebounce.calculate(status.isOK());
+    inputs.connected =
+        connectedDebounce.calculate(
+            BaseStatusSignal.isAllGood(position, velocity, appliedVolts, current));
     // Position is already in mechanism rotations due to SensorToMechanismRatio setting
     inputs.positionRotations = position.getValueAsDouble();
     inputs.velocityRotPerSec = velocity.getValueAsDouble();

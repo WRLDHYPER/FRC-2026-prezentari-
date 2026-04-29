@@ -1,6 +1,7 @@
 package frc.robot.subsystems.intake;
 
 import static frc.robot.util.PhoenixUtil.*;
+
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
@@ -142,21 +143,21 @@ public class IntakeIOTalonFX implements IntakeIO {
 
   @Override
   public void updateInputs(IntakeIOInputs inputs) {
-    var pivotStatus =
-        BaseStatusSignal.refreshAll(pivotPosition, pivotVelocity, pivotAppliedVolts, pivotCurrent);
-    var encoderStatus = BaseStatusSignal.refreshAll(encoderAbsPosition);
-    var rollerStatus =
-        BaseStatusSignal.refreshAll(rollerVelocity, rollerAppliedVolts, rollerCurrent);
-
-    inputs.pivotConnected = pivotConnectedDebounce.calculate(pivotStatus.isOK());
-    inputs.pivotEncoderConnected = encoderConnectedDebounce.calculate(encoderStatus.isOK());
+    inputs.pivotConnected =
+        pivotConnectedDebounce.calculate(
+            BaseStatusSignal.isAllGood(
+                pivotPosition, pivotVelocity, pivotAppliedVolts, pivotCurrent));
+    inputs.pivotEncoderConnected =
+        encoderConnectedDebounce.calculate(BaseStatusSignal.isAllGood(encoderAbsPosition));
     // Position is already in pivot axle rotations due to the gear ratio config above
     inputs.pivotPositionRotations = pivotPosition.getValueAsDouble();
     inputs.pivotVelocityRotPerSec = pivotVelocity.getValueAsDouble();
     inputs.pivotAppliedVolts = pivotAppliedVolts.getValueAsDouble();
     inputs.pivotCurrentAmps = pivotCurrent.getValueAsDouble();
 
-    inputs.rollerConnected = rollerConnectedDebounce.calculate(rollerStatus.isOK());
+    inputs.rollerConnected =
+        rollerConnectedDebounce.calculate(
+            BaseStatusSignal.isAllGood(rollerVelocity, rollerAppliedVolts, rollerCurrent));
     inputs.rollerVelocityRotPerSec = rollerVelocity.getValueAsDouble();
     inputs.rollerAppliedVolts = rollerAppliedVolts.getValueAsDouble();
     inputs.rollerCurrentAmps = rollerCurrent.getValueAsDouble();

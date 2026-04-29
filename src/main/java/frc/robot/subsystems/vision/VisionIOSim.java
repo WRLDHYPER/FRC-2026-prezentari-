@@ -15,8 +15,8 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 /**
- * Simulated vision IO. Uses the true robot pose from maple-sim and checks which AprilTags
- * are in view to produce realistic measurements with added noise.
+ * Simulated vision IO. Uses the true robot pose from maple-sim and checks which AprilTags are in
+ * view to produce realistic measurements with added noise.
  */
 public class VisionIOSim implements VisionIO {
   // Loaded once. If loading fails, sim vision is silently disabled.

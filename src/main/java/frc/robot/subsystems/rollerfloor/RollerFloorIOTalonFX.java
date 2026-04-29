@@ -51,9 +51,8 @@ public class RollerFloorIOTalonFX implements RollerFloorIO {
 
   @Override
   public void updateInputs(RollerFloorIOInputs inputs) {
-    var status = BaseStatusSignal.refreshAll(velocity, appliedVolts, current);
-
-    inputs.connected = connectedDebounce.calculate(status.isOK());
+    inputs.connected =
+        connectedDebounce.calculate(BaseStatusSignal.isAllGood(velocity, appliedVolts, current));
     inputs.velocityRotPerSec = velocity.getValueAsDouble();
     inputs.appliedVolts = appliedVolts.getValueAsDouble();
     inputs.currentAmps = current.getValueAsDouble();

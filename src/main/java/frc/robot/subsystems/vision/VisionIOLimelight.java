@@ -55,7 +55,8 @@ public class VisionIOLimelight implements VisionIO {
     this.name = name;
     table = NetworkTableInstance.getDefault().getTable(name);
 
-    // botpose_wpiblue contains: x, y, z, roll, pitch, yaw, latency_ms, tagCount, tagSpan, avgDist, avgAmbiguity
+    // botpose_wpiblue contains: x, y, z, roll, pitch, yaw, latency_ms, tagCount, tagSpan, avgDist,
+    // avgAmbiguity
     botposeEntry = table.getDoubleArrayTopic("botpose_wpiblue").getEntry(new double[] {});
     tvEntry = table.getDoubleTopic("tv").getEntry(0.0);
     rawFiducialsEntry = table.getDoubleArrayTopic("rawfiducials").getEntry(new double[] {});

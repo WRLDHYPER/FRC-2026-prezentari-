@@ -45,7 +45,7 @@
     "rotation": 180.0
   },
   "reversed": false,
-  "folder": "C)SafeTrenchRight",
+  "folder": "C)RTBumpStatic",
   "idealStartingState": {
     "velocity": 0,
     "rotation": -132.0

@@ -275,10 +275,11 @@ public class Vision extends SubsystemBase {
   }
 
   private boolean isPoseInsideField(Pose2d pose) {
-    return pose.getX() > 0.0
-        && pose.getX() < Constants.FIELD_LENGTH_METERS
-        && pose.getY() > 0.0
-        && pose.getY() < Constants.FIELD_WIDTH_METERS;
+    final double BUFFER_METERS = 0.5;
+    return pose.getX() > -BUFFER_METERS
+        && pose.getX() < Constants.FIELD_LENGTH_METERS + BUFFER_METERS
+        && pose.getY() > -BUFFER_METERS
+        && pose.getY() < Constants.FIELD_WIDTH_METERS + BUFFER_METERS;
   }
 
   // Holds data for one accepted camera reading to compare against other cameras

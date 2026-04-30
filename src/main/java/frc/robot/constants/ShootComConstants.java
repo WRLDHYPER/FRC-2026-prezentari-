@@ -30,10 +30,11 @@ public final class ShootComConstants {
   public static final double HEADING_MAX_ACCEL_RAD_PER_S2 = 20.0;
 
   // Readiness thresholds. Feeder and roller floor only run when both conditions are met.
-  /** Heading error threshold (radians) before feeding starts (~3°). */
-  public static final double HEADING_TOLERANCE_RADIANS = 0.05;
+  /** Heading error threshold (radians) before feeding starts (~6°). */
+  public static final double HEADING_TOLERANCE_RADIANS = 0.15;
+
   /** Allowed shooter velocity error (RPS) relative to setpoint before feeding starts (~5%). */
-  public static final double SHOOTER_READY_RPS_TOLERANCE = 3.0;
+  public static final double SHOOTER_READY_RPS_TOLERANCE = 5.0;
   /** Shooter voltage applied after command ends, keeping flywheel warm for the next shot. */
   public static final double SHOOTER_IDLE_VOLTS = 2.0;
   /** Max translation speed as a fraction of full speed while ShootCommand is active. */

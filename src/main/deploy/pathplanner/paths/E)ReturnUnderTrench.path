@@ -78,11 +78,11 @@
   ],
   "rotationTargets": [
     {
-      "waypointRelativePos": 2.551440329218085,
+      "waypointRelativePos": 3.197904975682764,
       "rotationDegrees": 0.0
     },
     {
-      "waypointRelativePos": 3.197904975682764,
+      "waypointRelativePos": 4.0,
       "rotationDegrees": 0.0
     }
   ],
@@ -115,7 +115,7 @@
   "reversed": false,
   "folder": "E)RTStatic",
   "idealStartingState": {
-    "velocity": 1.5,
+    "velocity": 0.0,
     "rotation": 90.0
   },
   "useDefaultConstraints": true

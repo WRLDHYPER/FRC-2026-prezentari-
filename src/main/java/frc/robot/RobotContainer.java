@@ -235,8 +235,27 @@ public class RobotContainer {
         .square()
         .whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake));
 
-    // Eject game piece: reverses roller to clear jams
-    controller.circle().whileTrue(Commands.run(intake::eject, intake));
+    // Eject game piece: reverses intake roller, feeder, and roller floor to clear jams
+    controller
+        .circle()
+        .whileTrue(
+            Commands.run(
+                () -> {
+                  intake.eject();
+                  feeder.runReverse();
+                  rollerFloor.runReverse();
+                },
+                intake,
+                feeder,
+                rollerFloor))
+        .onFalse(
+            Commands.runOnce(
+                () -> {
+                  feeder.stop();
+                  rollerFloor.stop();
+                },
+                feeder,
+                rollerFloor));
 
     // // Manual start/stop for shooter and hood,
     // // based on dashboard submited values - for tunning

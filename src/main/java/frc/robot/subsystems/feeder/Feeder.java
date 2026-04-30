@@ -25,6 +25,11 @@ public class Feeder extends SubsystemBase {
     io.setVoltage(FeederConstants.FORWARD_VOLTS);
   }
 
+  /** Run the feeder in reverse to eject game pieces. */
+  public void runReverse() {
+    io.setVoltage(-FeederConstants.FORWARD_VOLTS);
+  }
+
   /** Stop the feeder. */
   public void stop() {
     io.setVoltage(0.0);

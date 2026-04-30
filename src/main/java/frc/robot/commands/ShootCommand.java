@@ -10,6 +10,7 @@ import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.constants.Constants;
 import frc.robot.constants.ShootComConstants;
@@ -37,6 +38,7 @@ public class ShootCommand extends Command {
   }
 
   private static final double DEADBAND = 0.1;
+  private static final double FORCE_FIRE_TIMEOUT_S = 1.5;
   // Reuse a single Rotation2d for 180 degrees to avoid creating a new one every loop.
   private static final Rotation2d ROT_PI = new Rotation2d(Math.PI);
 
@@ -63,6 +65,8 @@ public class ShootCommand extends Command {
   private TargetType targetType = TargetType.HUB;
   // Saved here so isReadyToFire() can read it without recalculating each call.
   private Rotation2d currentTargetHeading = Rotation2d.kZero;
+  private final Timer startTimer = new Timer();
+  private boolean firingStarted;
 
   /** Aims and shoots without any driver translation input. Robot stays in place while aiming. */
   public ShootCommand(
@@ -126,6 +130,8 @@ public class ShootCommand extends Command {
 
   @Override
   public void initialize() {
+    firingStarted = false;
+    startTimer.restart();
     headingController.reset(drive.getRotation().getRadians());
     updateTargetType();
     // Pre-seed shooter/hood so they start spinning before the first execute tick
@@ -149,10 +155,14 @@ public class ShootCommand extends Command {
     shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distance));
     hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distance));
 
-    // Only feed once heading is locked and shooter is at speed
+    // Feed once heading + shooter are ready, or after the fallback timeout.
     boolean ready = isReadyToFire();
-    shooter.setSimFiringEnabled(ready);
-    if (ready) {
+    boolean timedOut = startTimer.hasElapsed(FORCE_FIRE_TIMEOUT_S);
+    if (!firingStarted && (ready || timedOut)) {
+      firingStarted = true;
+    }
+    shooter.setSimFiringEnabled(firingStarted);
+    if (firingStarted) {
       rollerFloor.runForward();
       feeder.runForward();
       // Slowly move the intake toward partial stow to push fuel into the feeder without jamming.
@@ -162,6 +172,8 @@ public class ShootCommand extends Command {
     Logger.recordOutput("ShootCommand/DistanceMeters", distance);
     Logger.recordOutput("ShootCommand/TargetHeadingDeg", currentTargetHeading.getDegrees());
     Logger.recordOutput("ShootCommand/ReadyToFire", ready);
+    Logger.recordOutput("ShootCommand/FiringStarted", firingStarted);
+    Logger.recordOutput("ShootCommand/ForceFiredByTimeout", timedOut && !ready);
 
     if (!autoMode) {
       double rawX = xSupplier.getAsDouble();

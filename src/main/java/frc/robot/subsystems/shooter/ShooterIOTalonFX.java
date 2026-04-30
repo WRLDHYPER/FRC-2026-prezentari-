@@ -106,6 +106,14 @@ public class ShooterIOTalonFX implements ShooterIO {
 
   @Override
   public void updateInputs(ShooterIOInputs inputs) {
+    BaseStatusSignal.refreshAll(
+        leaderVelocity,
+        leaderAppliedVolts,
+        leaderCurrent,
+        follower1Current,
+        follower2Current,
+        follower3Current);
+
     inputs.connected[0] =
         leaderConnectedDebounce.calculate(
             BaseStatusSignal.isAllGood(leaderVelocity, leaderAppliedVolts, leaderCurrent));

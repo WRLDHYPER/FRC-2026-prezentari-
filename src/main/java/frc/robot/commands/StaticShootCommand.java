@@ -1,5 +1,6 @@
 package frc.robot.commands;
 
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.constants.ShootComConstants;
 import frc.robot.subsystems.feeder.Feeder;
@@ -12,12 +13,15 @@ import org.littletonrobotics.junction.Logger;
 public class StaticShootCommand extends Command {
 
   private static final double STATIC_DISTANCE_M = 2.0;
+  private static final double FORCE_FIRE_TIMEOUT_S = 1.0;
 
   private final Shooter shooter;
   private final Hood hood;
   private final Feeder feeder;
   private final RollerFloor rollerFloor;
   private final Intake intake;
+  private final Timer startTimer = new Timer();
+  private boolean firingStarted;
 
   public StaticShootCommand(
       Shooter shooter, Hood hood, Feeder feeder, RollerFloor rollerFloor, Intake intake) {
@@ -31,6 +35,8 @@ public class StaticShootCommand extends Command {
 
   @Override
   public void initialize() {
+    firingStarted = false;
+    startTimer.restart();
     shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(STATIC_DISTANCE_M));
     hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(STATIC_DISTANCE_M));
   }
@@ -41,10 +47,15 @@ public class StaticShootCommand extends Command {
     hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(STATIC_DISTANCE_M));
 
     double shooterError = Math.abs(shooter.getVelocity() - shooter.getVelocitySetpoint());
-    boolean ready = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
+    boolean rpsReady = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
+    boolean timedOut = startTimer.hasElapsed(FORCE_FIRE_TIMEOUT_S);
 
-    shooter.setSimFiringEnabled(ready);
-    if (ready) {
+    if (!firingStarted && (rpsReady || timedOut)) {
+      firingStarted = true;
+    }
+
+    shooter.setSimFiringEnabled(firingStarted);
+    if (firingStarted) {
       rollerFloor.runForward();
       feeder.runForward();
       intake.slowPartialStow();
@@ -54,7 +65,8 @@ public class StaticShootCommand extends Command {
         "StaticShootCommand/TargetRPS",
         ShootComConstants.SHOOT_VELOCITY_LUT.get(STATIC_DISTANCE_M));
     Logger.recordOutput("StaticShootCommand/ShooterErrorRPS", shooterError);
-    Logger.recordOutput("StaticShootCommand/ReadyToFire", ready);
+    Logger.recordOutput("StaticShootCommand/FiringStarted", firingStarted);
+    Logger.recordOutput("StaticShootCommand/ForceFiredByTimeout", timedOut && !rpsReady);
   }
 
   @Override

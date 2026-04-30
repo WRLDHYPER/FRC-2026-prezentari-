@@ -65,6 +65,8 @@ public class FeederIOTalonFX implements FeederIO {
 
   @Override
   public void updateInputs(FeederIOInputs inputs) {
+    BaseStatusSignal.refreshAll(leadVelocity, leadAppliedVolts, leadCurrent, followerCurrent);
+
     inputs.leadConnected =
         leadConnectedDebounce.calculate(
             BaseStatusSignal.isAllGood(leadVelocity, leadAppliedVolts, leadCurrent));

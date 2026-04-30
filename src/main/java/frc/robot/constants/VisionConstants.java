@@ -28,6 +28,10 @@ public final class VisionConstants {
   // Max distance the vision pose can be from our odometry before we reject it
   public static final double MAX_PLAUSIBLE_JUMP_SINGLE = 0.4;
   public static final double MAX_PLAUSIBLE_JUMP_MULTI = 0.8;
+  // Minimum seconds between vision measurement submissions to the pose estimator.
+  // Throttling to ~10 Hz prevents per-frame noise from making the pose jittery while
+  // still letting odometry run freely between updates.
+  public static final double VISION_UPDATE_INTERVAL_SECONDS = 0.1;
   // Seconds without a good reading before we hard-reset the pose from vision
   public static final double STALE_SEED_TIMEOUT_SECONDS = 3.5;
   // Minimum quality score needed to do a hard pose reset (needs at least 2 tags)
@@ -56,17 +60,17 @@ public final class VisionConstants {
   // Rotation3d(roll, pitch, yaw) where identity means the camera faces forward.
   public static final Transform3d ROBOT_TO_LIMELIGHT_LEFT =
       new Transform3d(
-          new Translation3d(-0.328, 0.209, 0.416),
+          new Translation3d(-0.208, 0.328, 0.403),
           new Rotation3d(Math.PI, 0.0, Math.PI / 2.0)); // faces left, inverted mount
 
   public static final Transform3d ROBOT_TO_LIMELIGHT_RIGHT =
       new Transform3d(
-          new Translation3d(-0.328, -0.209, 0.416),
+          new Translation3d(-0.208, -0.328, 0.413),
           new Rotation3d(0.0, 0.0, -Math.PI / 2.0)); // faces right
 
   public static final Transform3d ROBOT_TO_LIMELIGHT_BACK =
       new Transform3d(
-          new Translation3d(-0.325, 0.0, 0.420),
+          new Translation3d(-0.321, 0.0, 0.412),
           new Rotation3d(
               0.0, Math.toRadians(-20.0), Math.toRadians(180))); // faces back, pitched up 20 deg
 }

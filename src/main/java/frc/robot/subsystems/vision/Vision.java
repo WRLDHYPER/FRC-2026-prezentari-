@@ -38,6 +38,7 @@ public class Vision extends SubsystemBase {
   // Odometry seeding state
   private boolean hasSeededFromVision = false;
   private double lastVisionUpdateTimestamp = 0.0;
+  private double lastVisionSubmitTimestamp = 0.0;
 
   /**
    * Marks vision as already seeded, for example when PathPlanner resets the pose at auto start.
@@ -152,11 +153,14 @@ public class Vision extends SubsystemBase {
         drive.setPose(bestCandidate.pose);
         hasSeededFromVision = true;
         lastVisionUpdateTimestamp = now;
-      } else if (hasSeededFromVision) {
+      } else if (hasSeededFromVision
+          && (now - lastVisionSubmitTimestamp) >= VisionConstants.VISION_UPDATE_INTERVAL_SECONDS) {
         // Submit only the best camera reading to avoid conflicting updates.
+        // Rate-limited to avoid per-frame noise making the pose jittery.
         drive.addVisionMeasurement(
             bestCandidate.pose, bestCandidate.timestamp, bestCandidate.stdDevs);
         lastVisionUpdateTimestamp = now;
+        lastVisionSubmitTimestamp = now;
       }
       // If we don't have a good reading yet, skip to avoid corrupting an uninitialized pose.
     }
@@ -244,15 +248,21 @@ public class Vision extends SubsystemBase {
   private void logTagRays(int i, String cameraName) {
     if (i >= robotToCameras.length) return;
 
-    Pose3d[] tagPoses = inputs[i].visibleTagPoses;
-    if (tagPoses.length == 0) return;
-
     Pose3d cameraPose = new Pose3d(drive.getPose()).transformBy(robotToCameras[i]);
+    Logger.recordOutput("Vision/" + cameraName + "/CameraPose", cameraPose);
+
+    Pose3d[] tagPoses = inputs[i].visibleTagPoses;
+    if (tagPoses.length == 0) {
+      Logger.recordOutput("Vision/" + cameraName + "/TagRays", new Pose3d[0]);
+      return;
+    }
+
     Pose3d[] rays = new Pose3d[tagPoses.length * 2];
     for (int j = 0; j < tagPoses.length; j++) {
       rays[j * 2] = cameraPose;
       rays[j * 2 + 1] = tagPoses[j];
     }
+    Logger.recordOutput("Vision/" + cameraName + "/TagRays", rays);
   }
 
   private boolean isPoseInsideField(Pose2d pose) {

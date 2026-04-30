@@ -134,16 +134,20 @@ public class Vision extends SubsystemBase {
     if (bestCandidate != null) {
       boolean isStale =
           (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
+      boolean poseInsideField = isPoseInsideField(currentPose);
       // Only hard-reset the pose when we have a solid multi-tag reading.
       // This prevents a bad single-tag reading from jumping the pose to the wrong place.
       boolean highQuality =
           bestCandidate.tagCount >= 2 && bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE;
-      boolean forceReseed = (!hasSeededFromVision || isStale) && highQuality;
+      // Also force a hard-reset when the odometry pose is outside the field — the estimator
+      // has gone to an impossible state and needs an immediate hard correction.
+      boolean forceReseed = (!hasSeededFromVision || isStale || !poseInsideField) && highQuality;
 
       double distFromOdometry =
           bestCandidate.pose.getTranslation().getDistance(currentPose.getTranslation());
       Logger.recordOutput("Vision/BestCandidateDistFromOdometry", distFromOdometry);
       Logger.recordOutput("Vision/ForcedReseed", forceReseed);
+      Logger.recordOutput("Vision/OdometryPoseInsideField", poseInsideField);
       Logger.recordOutput("Vision/CandidateCount", candidateCount);
       Logger.recordOutput("Vision/BestScore", bestCandidate.score);
 
@@ -196,24 +200,33 @@ public class Vision extends SubsystemBase {
     if (in.tagCount >= 2 && in.worstTagAmbiguity > VisionConstants.MAX_MULTI_TAG_AMBIGUITY)
       return null;
 
-    // Reject the pose if it is too far from our odometry position at the time the image was taken
+    // Reject the pose if it is too far from our odometry position at the time the image was taken.
+    // Skip this check entirely when odometry is already outside the field — the pose is clearly
+    // wrong and the plausibility limit would only block us from recovering.
     if (hasSeededFromVision) {
       boolean isStale =
           (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
+      boolean odometryPoseValid = isPoseInsideField(currentPose);
 
-      Pose2d poseAtCapture = drive.samplePoseAt(in.captureTimestamp).orElse(currentPose);
-      double distFromCapture = pose.getTranslation().getDistance(poseAtCapture.getTranslation());
+      if (odometryPoseValid) {
+        Pose2d poseAtCapture = drive.samplePoseAt(in.captureTimestamp).orElse(currentPose);
+        double distFromCapture = pose.getTranslation().getDistance(poseAtCapture.getTranslation());
 
-      double speedBuffer = robotSpeed * 0.05;
-      double maxJump =
-          (in.tagCount >= 2
-                  ? VisionConstants.MAX_PLAUSIBLE_JUMP_MULTI
-                  : VisionConstants.MAX_PLAUSIBLE_JUMP_SINGLE)
-              + speedBuffer;
+        double speedBuffer = robotSpeed * 0.05;
+        double maxJump =
+            (in.tagCount >= 2
+                    ? VisionConstants.MAX_PLAUSIBLE_JUMP_MULTI
+                    : VisionConstants.MAX_PLAUSIBLE_JUMP_SINGLE)
+                + speedBuffer;
 
-      if (!isStale && distFromCapture > maxJump) return null;
-      // If vision has been lost, still limit single-tag jumps to 2 meters
-      if (isStale && in.tagCount < 2 && distFromCapture > 2.0) return null;
+        if (!isStale && distFromCapture > maxJump) return null;
+        // If vision has been lost, still limit single-tag jumps to 2 meters
+        if (isStale && in.tagCount < 2 && distFromCapture > 2.0) return null;
+      } else {
+        // Odometry is outside the field — skip plausibility check for multi-tag.
+        // Single-tag is still too noisy to trust for a large correction; reject it.
+        if (in.tagCount < 2) return null;
+      }
     }
 
     // Set trust values based on tag distance (farther tags are less trustworthy)

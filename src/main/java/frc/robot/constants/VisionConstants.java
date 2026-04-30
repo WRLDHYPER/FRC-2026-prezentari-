@@ -27,9 +27,9 @@ public final class VisionConstants {
   public static final double MAX_MULTI_TAG_AMBIGUITY = 0.25;
   // Max distance the vision pose can be from our odometry before we reject it
   public static final double MAX_PLAUSIBLE_JUMP_SINGLE = 0.4;
-  public static final double MAX_PLAUSIBLE_JUMP_MULTI = 0.8;
+  public static final double MAX_PLAUSIBLE_JUMP_MULTI = 2.0; // was 0.8 — widened for competition
   // Seconds without a good reading before we hard-reset the pose from vision
-  public static final double STALE_SEED_TIMEOUT_SECONDS = 3.5;
+  public static final double STALE_SEED_TIMEOUT_SECONDS = 1.5; // was 3.5 — faster recovery
   // Minimum quality score needed to do a hard pose reset (needs at least 2 tags)
   public static final double MIN_RESEED_SCORE = 1.5;
   // How much to trust vision based on tag distance. Farther tags are less trusted.

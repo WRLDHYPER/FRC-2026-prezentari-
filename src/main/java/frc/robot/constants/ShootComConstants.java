@@ -24,10 +24,10 @@ public final class ShootComConstants {
   public static final double PASS_ZONE_Y_THRESHOLD = 4.03;
 
   // Heading PID constants
-  public static final double HEADING_KP = 5.0;
-  public static final double HEADING_KD = 0.4;
-  public static final double HEADING_MAX_VEL_RAD_PER_S = 8.0;
-  public static final double HEADING_MAX_ACCEL_RAD_PER_S2 = 20.0;
+  public static final double HEADING_KP = 7.0;
+  public static final double HEADING_KD = 0.6;
+  public static final double HEADING_MAX_VEL_RAD_PER_S = 10.0;
+  public static final double HEADING_MAX_ACCEL_RAD_PER_S2 = 35.0;
 
   // Readiness thresholds. Feeder and roller floor only run when both conditions are met.
   /** Heading error threshold (radians) before feeding starts (~6°). */

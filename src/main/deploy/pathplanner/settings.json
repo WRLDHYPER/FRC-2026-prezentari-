@@ -3,12 +3,13 @@
   "robotLength": 0.8,
   "holonomicMode": true,
   "pathFolders": [
-    "A)TrenchRight",
-    "B)TrenchLeft",
-    "D)SafeTrenchLeft",
-    "C)SafeTrenchRight",
-    "E)UnderTrenchRight",
-    "F)UnderTrenchLeft"
+    "A)RTBumpMoving",
+    "B)LTBumpMoving",
+    "C)RTBumpStatic",
+    "D)LTBumpStatic",
+    "E)RTStatic",
+    "F)LTStatic",
+    "MID"
   ],
   "autoFolders": [],
   "defaultMaxVel": 4.0,

@@ -181,6 +181,15 @@ public class RobotContainer {
     NamedCommands.registerCommand(
         "ShootCommand",
         new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(3.0));
+
+    NamedCommands.registerCommand(
+        "ShootCommand1s",
+        new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(1.0));
+
+    NamedCommands.registerCommand(
+        "ShootCommand2s",
+        new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(2.0));
+
     new EventTrigger("DeployIntakeTrigger").onTrue(Commands.runOnce(intake::deploy));
     new EventTrigger("PartialStowIntakeTrigger").onTrue(Commands.runOnce(intake::partialStow));
 

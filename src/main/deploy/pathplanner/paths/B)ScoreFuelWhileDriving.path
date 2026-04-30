@@ -9,7 +9,7 @@
       "prevControl": null,
       "nextControl": {
         "x": 3.25,
-        "y": 5.8977080793016086
+        "y": 5.897708079301609
       },
       "isLocked": false,
       "linkedName": "B)2.CrossBump"
@@ -21,7 +21,7 @@
       },
       "prevControl": {
         "x": 3.25,
-        "y": 6.4990655890441862
+        "y": 6.499065589044187
       },
       "nextControl": null,
       "isLocked": false,
@@ -70,7 +70,7 @@
     "rotation": 180.0
   },
   "reversed": false,
-  "folder": "B)TrenchLeft",
+  "folder": "B)LTBumpMoving",
   "idealStartingState": {
     "velocity": 0,
     "rotation": 132.0

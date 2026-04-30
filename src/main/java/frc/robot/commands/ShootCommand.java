@@ -10,7 +10,6 @@ import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.constants.Constants;
 import frc.robot.constants.ShootComConstants;
@@ -38,7 +37,6 @@ public class ShootCommand extends Command {
   }
 
   private static final double DEADBAND = 0.1;
-  private static final double FORCE_FIRE_TIMEOUT_S = 1.5;
   // Reuse a single Rotation2d for 180 degrees to avoid creating a new one every loop.
   private static final Rotation2d ROT_PI = new Rotation2d(Math.PI);
 
@@ -65,8 +63,6 @@ public class ShootCommand extends Command {
   private TargetType targetType = TargetType.HUB;
   // Saved here so isReadyToFire() can read it without recalculating each call.
   private Rotation2d currentTargetHeading = Rotation2d.kZero;
-  private final Timer startTimer = new Timer();
-  private boolean firingStarted;
 
   /** Aims and shoots without any driver translation input. Robot stays in place while aiming. */
   public ShootCommand(
@@ -130,8 +126,6 @@ public class ShootCommand extends Command {
 
   @Override
   public void initialize() {
-    firingStarted = false;
-    startTimer.restart();
     headingController.reset(drive.getRotation().getRadians());
     updateTargetType();
     // Pre-seed shooter/hood so they start spinning before the first execute tick
@@ -155,65 +149,60 @@ public class ShootCommand extends Command {
     shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distance));
     hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distance));
 
-    // Feed once heading + shooter are ready, or after the fallback timeout.
+    // Feed only when heading and shooter speed are both within tolerance.
     boolean ready = isReadyToFire();
-    boolean timedOut = startTimer.hasElapsed(FORCE_FIRE_TIMEOUT_S);
-    if (!firingStarted && (ready || timedOut)) {
-      firingStarted = true;
-    }
-    shooter.setSimFiringEnabled(firingStarted);
-    if (firingStarted) {
+    shooter.setSimFiringEnabled(ready);
+    if (ready) {
       rollerFloor.runForward();
       feeder.runForward();
       // Slowly move the intake toward partial stow to push fuel into the feeder without jamming.
       intake.slowPartialStow();
+    } else {
+      rollerFloor.stop();
+      feeder.stop();
     }
     Logger.recordOutput("ShootCommand/TargetType", targetType.toString());
     Logger.recordOutput("ShootCommand/DistanceMeters", distance);
     Logger.recordOutput("ShootCommand/TargetHeadingDeg", currentTargetHeading.getDegrees());
     Logger.recordOutput("ShootCommand/ReadyToFire", ready);
-    Logger.recordOutput("ShootCommand/FiringStarted", firingStarted);
-    Logger.recordOutput("ShootCommand/ForceFiredByTimeout", timedOut && !ready);
 
-    if (!autoMode) {
-      double rawX = xSupplier.getAsDouble();
-      double rawY = ySupplier.getAsDouble();
+    double rawX = xSupplier.getAsDouble();
+    double rawY = ySupplier.getAsDouble();
 
-      boolean isFlipped =
-          DriverStation.getAlliance().isPresent()
-              && DriverStation.getAlliance().get() == Alliance.Red;
+    boolean isFlipped =
+        DriverStation.getAlliance().isPresent()
+            && DriverStation.getAlliance().get() == Alliance.Red;
 
-      double omega =
-          headingController.calculate(
-              drive.getRotation().getRadians(), currentTargetHeading.getRadians());
+    double omega =
+        headingController.calculate(
+            drive.getRotation().getRadians(), currentTargetHeading.getRadians());
 
-      if (Math.hypot(rawX, rawY) < DEADBAND) {
-        drive.runVelocity(
-            ChassisSpeeds.fromFieldRelativeSpeeds(
-                new ChassisSpeeds(0, 0, omega),
-                isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
-      } else {
-        double linearMagnitude = MathUtil.applyDeadband(Math.hypot(rawX, rawY), DEADBAND);
-        Rotation2d linearDirection = new Rotation2d(Math.atan2(rawY, rawX));
-        linearMagnitude = linearMagnitude * linearMagnitude;
+    if (Math.hypot(rawX, rawY) < DEADBAND) {
+      drive.runVelocity(
+          ChassisSpeeds.fromFieldRelativeSpeeds(
+              new ChassisSpeeds(0, 0, omega),
+              isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
+    } else {
+      double linearMagnitude = MathUtil.applyDeadband(Math.hypot(rawX, rawY), DEADBAND);
+      Rotation2d linearDirection = new Rotation2d(Math.atan2(rawY, rawX));
+      linearMagnitude = linearMagnitude * linearMagnitude;
 
-        Translation2d linearVelocity =
-            new Pose2d(Translation2d.kZero, linearDirection)
-                .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
-                .getTranslation();
+      Translation2d linearVelocity =
+          new Pose2d(Translation2d.kZero, linearDirection)
+              .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
+              .getTranslation();
 
-        drive.runVelocity(
-            ChassisSpeeds.fromFieldRelativeSpeeds(
-                new ChassisSpeeds(
-                    linearVelocity.getX()
-                        * drive.getMaxLinearSpeedMetersPerSec()
-                        * ShootComConstants.SHOOT_DRIVE_SPEED_FACTOR,
-                    linearVelocity.getY()
-                        * drive.getMaxLinearSpeedMetersPerSec()
-                        * ShootComConstants.SHOOT_DRIVE_SPEED_FACTOR,
-                    omega),
-                isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
-      }
+      drive.runVelocity(
+          ChassisSpeeds.fromFieldRelativeSpeeds(
+              new ChassisSpeeds(
+                  linearVelocity.getX()
+                      * drive.getMaxLinearSpeedMetersPerSec()
+                      * ShootComConstants.SHOOT_DRIVE_SPEED_FACTOR,
+                  linearVelocity.getY()
+                      * drive.getMaxLinearSpeedMetersPerSec()
+                      * ShootComConstants.SHOOT_DRIVE_SPEED_FACTOR,
+                  omega),
+              isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
     }
   }
 

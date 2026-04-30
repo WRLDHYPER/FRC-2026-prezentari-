@@ -113,7 +113,8 @@ public class IntakeIOTalonFX implements IntakeIO {
     rollerConfig.CurrentLimits.StatorCurrentLimit =
         IntakeConstants.ROLLER_STATOR_CURRENT_LIMIT_AMPS;
     rollerConfig.CurrentLimits.StatorCurrentLimitEnable = true;
-    rollerConfig.CurrentLimits.SupplyCurrentLimit = IntakeConstants.ROLLER_SUPPLY_CURRENT_LIMIT_AMPS;
+    rollerConfig.CurrentLimits.SupplyCurrentLimit =
+        IntakeConstants.ROLLER_SUPPLY_CURRENT_LIMIT_AMPS;
     rollerConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
     tryUntilOk(5, () -> rollerMotor.getConfigurator().apply(rollerConfig, 0.25));
     tryUntilOk(5, () -> rollerFollowerMotor.getConfigurator().apply(rollerConfig, 0.25));

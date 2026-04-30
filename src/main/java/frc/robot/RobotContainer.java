@@ -179,8 +179,8 @@ public class RobotContainer {
 
     // Register PathPlanner named commands
     NamedCommands.registerCommand(
-        "ShootCommand",
-        new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(3.0));
+        "ShootCommand5s",
+        new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(5.0));
 
     NamedCommands.registerCommand(
         "ShootCommand1s",

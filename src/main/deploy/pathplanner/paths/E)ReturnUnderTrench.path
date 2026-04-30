@@ -20,12 +20,12 @@
         "y": 1.219494535519125
       },
       "prevControl": {
-        "x": 8.080153031751147,
-        "y": 1.8112396062913954
+        "x": 7.700908469945354,
+        "y": 1.8305191256830584
       },
       "nextControl": {
-        "x": 7.077622506751645,
-        "y": 0.85263744568744
+        "x": 7.267489804645741,
+        "y": 0.7253015291690373
       },
       "isLocked": false,
       "linkedName": null
@@ -77,6 +77,10 @@
     }
   ],
   "rotationTargets": [
+    {
+      "waypointRelativePos": 2.551440329218085,
+      "rotationDegrees": 0.0
+    },
     {
       "waypointRelativePos": 3.197904975682764,
       "rotationDegrees": 0.0

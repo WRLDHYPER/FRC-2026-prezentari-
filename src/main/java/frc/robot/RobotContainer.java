@@ -179,16 +179,20 @@ public class RobotContainer {
 
     // Register PathPlanner named commands
     NamedCommands.registerCommand(
-        "ShootCommand5s",
-        new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(5.0));
-
-    NamedCommands.registerCommand(
         "ShootCommand1s",
         new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(1.0));
 
     NamedCommands.registerCommand(
         "ShootCommand2s",
         new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(2.0));
+
+    NamedCommands.registerCommand(
+        "ShootCommand3.5s",
+        new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(3.5));
+
+    NamedCommands.registerCommand(
+        "ShootCommand5s",
+        new ShootCommand(drive, shooter, hood, feeder, rollerFloor, intake, true).withTimeout(5.0));
 
     new EventTrigger("DeployIntakeTrigger").onTrue(Commands.runOnce(intake::deploy));
     new EventTrigger("PartialStowIntakeTrigger").onTrue(Commands.runOnce(intake::partialStow));
@@ -233,11 +237,16 @@ public class RobotContainer {
     // Static 2-meter shot with no heading control
     controller
         .square()
-        .whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake));
+        .whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake, 2.0));
+
+    // Static 3.5-meter shot with no heading control
+    controller
+        .circle()
+        .whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake, 3.5));
 
     // Eject game piece: reverses intake roller, feeder, and roller floor to clear jams
     controller
-        .circle()
+        .povDown()
         .whileTrue(
             Commands.run(
                 () -> {

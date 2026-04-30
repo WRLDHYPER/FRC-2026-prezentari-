@@ -12,7 +12,6 @@ import org.littletonrobotics.junction.Logger;
 
 public class StaticShootCommand extends Command {
 
-  private static final double STATIC_DISTANCE_M = 2.0;
   private static final double FORCE_FIRE_TIMEOUT_S = 1.0;
 
   private final Shooter shooter;
@@ -20,16 +19,23 @@ public class StaticShootCommand extends Command {
   private final Feeder feeder;
   private final RollerFloor rollerFloor;
   private final Intake intake;
+  private final double distanceM;
   private final Timer startTimer = new Timer();
   private boolean firingStarted;
 
   public StaticShootCommand(
-      Shooter shooter, Hood hood, Feeder feeder, RollerFloor rollerFloor, Intake intake) {
+      Shooter shooter,
+      Hood hood,
+      Feeder feeder,
+      RollerFloor rollerFloor,
+      Intake intake,
+      double distanceM) {
     this.shooter = shooter;
     this.hood = hood;
     this.feeder = feeder;
     this.rollerFloor = rollerFloor;
     this.intake = intake;
+    this.distanceM = distanceM;
     addRequirements(shooter, hood, feeder, rollerFloor, intake);
   }
 
@@ -37,14 +43,14 @@ public class StaticShootCommand extends Command {
   public void initialize() {
     firingStarted = false;
     startTimer.restart();
-    shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(STATIC_DISTANCE_M));
-    hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(STATIC_DISTANCE_M));
+    shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distanceM));
+    hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distanceM));
   }
 
   @Override
   public void execute() {
-    shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(STATIC_DISTANCE_M));
-    hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(STATIC_DISTANCE_M));
+    shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distanceM));
+    hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distanceM));
 
     double shooterError = Math.abs(shooter.getVelocity() - shooter.getVelocitySetpoint());
     boolean rpsReady = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
@@ -62,8 +68,7 @@ public class StaticShootCommand extends Command {
     }
 
     Logger.recordOutput(
-        "StaticShootCommand/TargetRPS",
-        ShootComConstants.SHOOT_VELOCITY_LUT.get(STATIC_DISTANCE_M));
+        "StaticShootCommand/TargetRPS", ShootComConstants.SHOOT_VELOCITY_LUT.get(distanceM));
     Logger.recordOutput("StaticShootCommand/ShooterErrorRPS", shooterError);
     Logger.recordOutput("StaticShootCommand/FiringStarted", firingStarted);
     Logger.recordOutput("StaticShootCommand/ForceFiredByTimeout", timedOut && !rpsReady);

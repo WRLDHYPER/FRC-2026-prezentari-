@@ -1,0 +1,98 @@
+{
+  "version": "2025.0",
+  "waypoints": [
+    {
+      "anchor": {
+        "x": 3.0,
+        "y": 1.25
+      },
+      "prevControl": null,
+      "nextControl": {
+        "x": 3.418586401806412,
+        "y": 0.6943606854693336
+      },
+      "isLocked": false,
+      "linkedName": "A)FirstShootEnd"
+    },
+    {
+      "anchor": {
+        "x": 4.15,
+        "y": 0.65
+      },
+      "prevControl": {
+        "x": 3.595351333569732,
+        "y": 0.655079589521929
+      },
+      "nextControl": {
+        "x": 4.746806614963943,
+        "y": 0.6445343190897767
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 7.0,
+        "y": 1.0
+      },
+      "prevControl": {
+        "x": 6.434363525263257,
+        "y": 0.7382198383191533
+      },
+      "nextControl": {
+        "x": 7.721479258982501,
+        "y": 1.3339051944161122
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 7.8,
+        "y": 3.35
+      },
+      "prevControl": {
+        "x": 7.868884935191279,
+        "y": 2.184566367224987
+      },
+      "nextControl": null,
+      "isLocked": false,
+      "linkedName": "A)SecondIntakeEnd"
+    }
+  ],
+  "rotationTargets": [
+    {
+      "waypointRelativePos": 0.5560165975103706,
+      "rotationDegrees": 0.0
+    }
+  ],
+  "constraintZones": [],
+  "pointTowardsZones": [],
+  "eventMarkers": [
+    {
+      "name": "DeployIntakeTrigger",
+      "waypointRelativePos": 1.05,
+      "endWaypointRelativePos": null,
+      "command": null
+    }
+  ],
+  "globalConstraints": {
+    "maxVelocity": 4.0,
+    "maxAcceleration": 3.5,
+    "maxAngularVelocity": 540.0,
+    "maxAngularAcceleration": 720.0,
+    "nominalVoltage": 12.2,
+    "unlimited": false
+  },
+  "goalEndState": {
+    "velocity": 0,
+    "rotation": 90.0
+  },
+  "reversed": false,
+  "folder": "A)RTSafe2Loads",
+  "idealStartingState": {
+    "velocity": 0,
+    "rotation": -119.99999999999999
+  },
+  "useDefaultConstraints": true
+}

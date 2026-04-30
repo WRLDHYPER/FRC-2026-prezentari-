@@ -19,7 +19,25 @@
         {
           "type": "named",
           "data": {
-            "name": "ShootCommand5s"
+            "name": "ShootCommand3.5s"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "A)3.SecondIntake"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "A)2.ReturnToShoot"
+          }
+        },
+        {
+          "type": "named",
+          "data": {
+            "name": "ShootCommand3.5s"
           }
         }
       ]

@@ -53,12 +53,6 @@
       "waypointRelativePos": 0.1,
       "endWaypointRelativePos": null,
       "command": null
-    },
-    {
-      "name": "DeployIntakeTrigger",
-      "waypointRelativePos": 0.25,
-      "endWaypointRelativePos": null,
-      "command": null
     }
   ],
   "globalConstraints": {

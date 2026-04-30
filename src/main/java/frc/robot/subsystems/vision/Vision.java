@@ -38,7 +38,6 @@ public class Vision extends SubsystemBase {
   // Odometry seeding state
   private boolean hasSeededFromVision = false;
   private double lastVisionUpdateTimestamp = 0.0;
-  private double lastVisionSubmitTimestamp = 0.0;
 
   /**
    * Marks vision as already seeded, for example when PathPlanner resets the pose at auto start.
@@ -153,14 +152,11 @@ public class Vision extends SubsystemBase {
         drive.setPose(bestCandidate.pose);
         hasSeededFromVision = true;
         lastVisionUpdateTimestamp = now;
-      } else if (hasSeededFromVision
-          && (now - lastVisionSubmitTimestamp) >= VisionConstants.VISION_UPDATE_INTERVAL_SECONDS) {
+      } else if (hasSeededFromVision) {
         // Submit only the best camera reading to avoid conflicting updates.
-        // Rate-limited to avoid per-frame noise making the pose jittery.
         drive.addVisionMeasurement(
             bestCandidate.pose, bestCandidate.timestamp, bestCandidate.stdDevs);
         lastVisionUpdateTimestamp = now;
-        lastVisionSubmitTimestamp = now;
       }
       // If we don't have a good reading yet, skip to avoid corrupting an uninitialized pose.
     }

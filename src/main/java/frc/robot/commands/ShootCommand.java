@@ -193,8 +193,12 @@ public class ShootCommand extends Command {
         drive.runVelocity(
             ChassisSpeeds.fromFieldRelativeSpeeds(
                 new ChassisSpeeds(
-                    linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
-                    linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
+                    linearVelocity.getX()
+                        * drive.getMaxLinearSpeedMetersPerSec()
+                        * ShootComConstants.SHOOT_DRIVE_SPEED_FACTOR,
+                    linearVelocity.getY()
+                        * drive.getMaxLinearSpeedMetersPerSec()
+                        * ShootComConstants.SHOOT_DRIVE_SPEED_FACTOR,
                     omega),
                 isFlipped ? drive.getRotation().plus(ROT_PI) : drive.getRotation()));
       }

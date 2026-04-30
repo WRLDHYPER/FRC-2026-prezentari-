@@ -9,14 +9,12 @@ import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.GenericHID.RumbleType;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.ShootCommand;
+import frc.robot.commands.StaticShootCommand;
 import frc.robot.constants.Constants;
 import frc.robot.constants.IntakeConstants;
 import frc.robot.constants.VisionConstants;
@@ -52,7 +50,6 @@ import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOLimelight;
 import frc.robot.subsystems.vision.VisionIOSim;
-import frc.robot.util.HubShiftUtil;
 import org.ironmaple.simulation.SimulatedArena;
 import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
 import org.ironmaple.simulation.seasonspecific.rebuilt2026.Arena2026Rebuilt;
@@ -224,18 +221,21 @@ public class RobotContainer {
     // Stop roller and partially stow the intake
     controller.triangle().onTrue(Commands.runOnce(intake::partialStow, intake));
 
-    // Manual start/stop for feeder and roller floor
-    controller.circle().onTrue(Commands.runOnce(feeder::runForward, feeder));
-    controller.circle().onTrue(Commands.runOnce(rollerFloor::runForward, rollerFloor));
-    controller.square().onTrue(Commands.runOnce(feeder::stop, feeder));
-    controller.square().onTrue(Commands.runOnce(rollerFloor::stop, rollerFloor));
+    // // Manual start/stop for feeder and roller floor
+    // controller.circle().onTrue(Commands.runOnce(feeder::runForward, feeder));
+    // controller.circle().onTrue(Commands.runOnce(rollerFloor::runForward, rollerFloor));
 
-    // Manual start/stop for shooter and hood,
-    // based on dashboard submited values - for tunning
-    controller.povUp().onTrue(Commands.runOnce(shooter::runManualVelocity, shooter));
-    controller.povUp().onTrue(Commands.runOnce(hood::setManualAngle, hood));
-    controller.povDown().onTrue(Commands.runOnce(shooter::stop, shooter));
-    controller.povDown().onTrue(Commands.runOnce(() -> hood.setAngle(0.0), hood));
+    // Static 2-meter shot — no heading control, robot must already be aimed
+    controller
+        .square()
+        .whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake));
+
+    // // Manual start/stop for shooter and hood,
+    // // based on dashboard submited values - for tunning
+    // controller.povUp().onTrue(Commands.runOnce(shooter::runManualVelocity, shooter));
+    // controller.povUp().onTrue(Commands.runOnce(hood::setManualAngle, hood));
+    // controller.povDown().onTrue(Commands.runOnce(shooter::stop, shooter));
+    // controller.povDown().onTrue(Commands.runOnce(() -> hood.setAngle(0.0), hood));
 
     // L1: aim at hub and shoot. Left joystick still controls XY movement.
     // We store the command so Vision can check if shooting is active.
@@ -250,19 +250,6 @@ public class RobotContainer {
             () -> -controller.getLeftY(),
             () -> -controller.getLeftX());
     controller.L1().whileTrue(shootCommand);
-
-    // Rumble the controller for 0.3s when 5 seconds or less remain in the current shift
-    new Trigger(
-            () ->
-                DriverStation.isTeleopEnabled()
-                    && HubShiftUtil.getInstance().getShiftTimeRemaining()
-                        <= HubShiftUtil.RUMBLE_WARNING_SECS
-                    && HubShiftUtil.getInstance().getShiftTimeRemaining() >= 0)
-        .onTrue(
-            Commands.runOnce(() -> controller.setRumble(RumbleType.kBothRumble, 1.0))
-                .andThen(Commands.waitSeconds(0.3))
-                .andThen(
-                    Commands.runOnce(() -> controller.setRumble(RumbleType.kBothRumble, 0.0))));
 
     // Reset gyro to 0 degrees when options button is pressed
     controller

@@ -39,6 +39,8 @@ public final class ShootComConstants {
   public static final double SHOOTER_READY_RPS_TOLERANCE = 3.0;
   /** Shooter voltage applied after command ends, keeping flywheel warm for the next shot. */
   public static final double SHOOTER_IDLE_VOLTS = 2.0;
+  /** Max translation speed as a fraction of full speed while ShootCommand is active. */
+  public static final double SHOOT_DRIVE_SPEED_FACTOR = 0.25;
 
   // LUT data: distance in meters to shooter speed in RPS
   public static final double[][] SHOOT_VELOCITY_LUT_DATA = {

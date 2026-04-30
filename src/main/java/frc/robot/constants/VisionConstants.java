@@ -28,10 +28,6 @@ public final class VisionConstants {
   // Max distance the vision pose can be from our odometry before we reject it
   public static final double MAX_PLAUSIBLE_JUMP_SINGLE = 0.4;
   public static final double MAX_PLAUSIBLE_JUMP_MULTI = 0.8;
-  // Minimum seconds between vision measurement submissions to the pose estimator.
-  // Throttling to ~10 Hz prevents per-frame noise from making the pose jittery while
-  // still letting odometry run freely between updates.
-  public static final double VISION_UPDATE_INTERVAL_SECONDS = 0.1;
   // Seconds without a good reading before we hard-reset the pose from vision
   public static final double STALE_SEED_TIMEOUT_SECONDS = 3.5;
   // Minimum quality score needed to do a hard pose reset (needs at least 2 tags)

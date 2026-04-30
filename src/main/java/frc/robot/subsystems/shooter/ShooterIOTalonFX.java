@@ -62,6 +62,10 @@ public class ShooterIOTalonFX implements ShooterIO {
     config.MotorOutput.NeutralMode = NeutralModeValue.Coast;
     config.CurrentLimits.StatorCurrentLimit = ShooterConstants.STATOR_CURRENT_LIMIT_AMPS;
     config.CurrentLimits.StatorCurrentLimitEnable = true;
+    config.CurrentLimits.SupplyCurrentLimit = ShooterConstants.SUPPLY_CURRENT_LIMIT_AMPS;
+    config.CurrentLimits.SupplyCurrentLimitEnable = true;
+    config.CurrentLimits.SupplyCurrentLowerLimit = ShooterConstants.SUPPLY_CURRENT_LOWER_LIMIT_AMPS;
+    config.CurrentLimits.SupplyCurrentLowerTime = ShooterConstants.SUPPLY_CURRENT_LOWER_TIME_SECS;
     config.Slot0.kP = ShooterConstants.VELOCITY_KP;
     config.Slot0.kI = ShooterConstants.VELOCITY_KI;
     config.Slot0.kD = ShooterConstants.VELOCITY_KD;

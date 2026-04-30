@@ -9,6 +9,7 @@ public final class RollerFloorConstants {
   // Voltage commands
   public static final double FORWARD_VOLTS = 8.0;
 
-  // Current limit
-  public static final double STATOR_CURRENT_LIMIT_AMPS = 60.0;
+  // Current limits
+  public static final double STATOR_CURRENT_LIMIT_AMPS = 40.0;
+  public static final double SUPPLY_CURRENT_LIMIT_AMPS = 30.0;
 }

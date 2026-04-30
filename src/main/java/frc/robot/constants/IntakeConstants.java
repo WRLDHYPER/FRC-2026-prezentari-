@@ -41,5 +41,7 @@ public final class IntakeConstants {
 
   // Current limits
   public static final double PIVOT_STATOR_CURRENT_LIMIT_AMPS = 40.0;
+  public static final double PIVOT_SUPPLY_CURRENT_LIMIT_AMPS = 25.0;
   public static final double ROLLER_STATOR_CURRENT_LIMIT_AMPS = 40.0;
+  public static final double ROLLER_SUPPLY_CURRENT_LIMIT_AMPS = 25.0; // per motor (2x = 50A)
 }

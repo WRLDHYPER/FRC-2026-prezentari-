@@ -48,6 +48,8 @@ public class HoodIOTalonFX implements HoodIO {
     config.Slot0.kV = HoodConstants.KV;
     config.CurrentLimits.StatorCurrentLimit = HoodConstants.STATOR_CURRENT_LIMIT_AMPS;
     config.CurrentLimits.StatorCurrentLimitEnable = true;
+    config.CurrentLimits.SupplyCurrentLimit = HoodConstants.SUPPLY_CURRENT_LIMIT_AMPS;
+    config.CurrentLimits.SupplyCurrentLimitEnable = true;
     // Soft limits stop the motor before it reaches the physical end stops
     config.SoftwareLimitSwitch.ForwardSoftLimitEnable = true;
     config.SoftwareLimitSwitch.ForwardSoftLimitThreshold = HoodConstants.MAX_ANGLE_ROTATIONS;

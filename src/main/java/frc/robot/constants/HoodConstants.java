@@ -19,6 +19,7 @@ public final class HoodConstants {
   public static final double KS = 0.30;
   public static final double KV = 0.15;
 
-  // Current limit
+  // Current limits
   public static final double STATOR_CURRENT_LIMIT_AMPS = 40.0;
+  public static final double SUPPLY_CURRENT_LIMIT_AMPS = 25.0;
 }

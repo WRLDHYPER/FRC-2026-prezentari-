@@ -45,6 +45,8 @@ public class FeederIOTalonFX implements FeederIO {
     config.Feedback.SensorToMechanismRatio = FeederConstants.GEAR_RATIO;
     config.CurrentLimits.StatorCurrentLimit = FeederConstants.STATOR_CURRENT_LIMIT_AMPS;
     config.CurrentLimits.StatorCurrentLimitEnable = true;
+    config.CurrentLimits.SupplyCurrentLimit = FeederConstants.SUPPLY_CURRENT_LIMIT_AMPS;
+    config.CurrentLimits.SupplyCurrentLimitEnable = true;
     tryUntilOk(5, () -> leadMotor.getConfigurator().apply(config, 0.25));
     tryUntilOk(5, () -> followerMotor.getConfigurator().apply(config, 0.25));
 

@@ -101,6 +101,8 @@ public class IntakeIOTalonFX implements IntakeIO {
     pivotConfig.MotionMagic.MotionMagicAcceleration = IntakeConstants.MOTION_MAGIC_ACCELERATION;
     pivotConfig.CurrentLimits.StatorCurrentLimit = IntakeConstants.PIVOT_STATOR_CURRENT_LIMIT_AMPS;
     pivotConfig.CurrentLimits.StatorCurrentLimitEnable = true;
+    pivotConfig.CurrentLimits.SupplyCurrentLimit = IntakeConstants.PIVOT_SUPPLY_CURRENT_LIMIT_AMPS;
+    pivotConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
     tryUntilOk(5, () -> pivotMotor.getConfigurator().apply(pivotConfig, 0.25));
 
     // Configure roller motor
@@ -111,6 +113,8 @@ public class IntakeIOTalonFX implements IntakeIO {
     rollerConfig.CurrentLimits.StatorCurrentLimit =
         IntakeConstants.ROLLER_STATOR_CURRENT_LIMIT_AMPS;
     rollerConfig.CurrentLimits.StatorCurrentLimitEnable = true;
+    rollerConfig.CurrentLimits.SupplyCurrentLimit = IntakeConstants.ROLLER_SUPPLY_CURRENT_LIMIT_AMPS;
+    rollerConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
     tryUntilOk(5, () -> rollerMotor.getConfigurator().apply(rollerConfig, 0.25));
     tryUntilOk(5, () -> rollerFollowerMotor.getConfigurator().apply(rollerConfig, 0.25));
     rollerFollowerMotor.setControl(

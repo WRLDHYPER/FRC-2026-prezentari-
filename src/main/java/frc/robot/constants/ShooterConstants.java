@@ -5,8 +5,11 @@ public final class ShooterConstants {
 
   public static final double SHOOT_VOLTS = 6.0;
 
-  // Current limit
-  public static final double STATOR_CURRENT_LIMIT_AMPS = 100.0;
+  // Current limits
+  public static final double STATOR_CURRENT_LIMIT_AMPS = 80.0;
+  public static final double SUPPLY_CURRENT_LIMIT_AMPS = 40.0; // sustained per motor (4x = 160A)
+  public static final double SUPPLY_CURRENT_LOWER_LIMIT_AMPS = 60.0; // burst for spin-up
+  public static final double SUPPLY_CURRENT_LOWER_TIME_SECS = 1.0; // burst duration before throttle
   public static final double FREE_SPEED_RPM = 5800;
 
   // Velocity PID gains (slot 0)

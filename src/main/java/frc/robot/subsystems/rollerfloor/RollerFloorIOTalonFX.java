@@ -39,6 +39,8 @@ public class RollerFloorIOTalonFX implements RollerFloorIO {
     config.Feedback.SensorToMechanismRatio = RollerFloorConstants.GEAR_RATIO;
     config.CurrentLimits.StatorCurrentLimit = RollerFloorConstants.STATOR_CURRENT_LIMIT_AMPS;
     config.CurrentLimits.StatorCurrentLimitEnable = true;
+    config.CurrentLimits.SupplyCurrentLimit = RollerFloorConstants.SUPPLY_CURRENT_LIMIT_AMPS;
+    config.CurrentLimits.SupplyCurrentLimitEnable = true;
     tryUntilOk(5, () -> motor.getConfigurator().apply(config, 0.25));
 
     velocity = motor.getVelocity();

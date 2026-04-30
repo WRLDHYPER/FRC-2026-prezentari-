@@ -9,6 +9,7 @@ public final class FeederConstants {
   // Voltage commands
   public static final double FORWARD_VOLTS = 12.0;
 
-  // Current limit
+  // Current limits
   public static final double STATOR_CURRENT_LIMIT_AMPS = 40.0;
+  public static final double SUPPLY_CURRENT_LIMIT_AMPS = 25.0; // per motor (2x = 50A)
 }

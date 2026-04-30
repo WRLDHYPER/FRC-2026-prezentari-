@@ -3,13 +3,13 @@
   "waypoints": [
     {
       "anchor": {
-        "x": 2.4053620218579232,
-        "y": 6.849505464480875
+        "x": 2.0296678529062877,
+        "y": 6.621586002372481
       },
       "prevControl": null,
       "nextControl": {
-        "x": 3.8011338797814203,
-        "y": 7.46652049180328
+        "x": 3.4499424598751864,
+        "y": 7.586982495577436
       },
       "isLocked": false,
       "linkedName": "F)ReturnUnderTrench"
@@ -20,28 +20,28 @@
         "y": 7.38864480874317
       },
       "prevControl": {
-        "x": 4.219857474848624,
-        "y": 7.3352301042790184
+        "x": 4.234920256626841,
+        "y": 7.367728258688620
       },
       "nextControl": {
-        "x": 5.580293715846994,
-        "y": 7.610290983606558
+        "x": 5.742588999751529,
+        "y": 7.494313000366361
       },
       "isLocked": false,
       "linkedName": null
     },
     {
       "anchor": {
-        "x": 5.981653005464482,
-        "y": 7.238883879781421
+        "x": 5.967532621589562,
+        "y": 7.388644808743170
       },
       "prevControl": {
-        "x": 5.741302912408608,
-        "y": 7.309485130482599
+        "x": 5.6301184990572635,
+        "y": 7.429861491601512
       },
       "nextControl": {
-        "x": 6.462152613219263,
-        "y": 7.0977402969452505
+        "x": 6.215688021696782,
+        "y": 7.358331488277976
       },
       "isLocked": false,
       "linkedName": null
@@ -52,8 +52,8 @@
         "y": 4.998460382513662
       },
       "prevControl": {
-        "x": 7.59452475630839,
-        "y": 5.228808418124225
+        "x": 7.565349315986508,
+        "y": 5.188959070018717
       },
       "nextControl": null,
       "isLocked": false,
@@ -62,7 +62,11 @@
   ],
   "rotationTargets": [
     {
-      "waypointRelativePos": 0.5690235690235662,
+      "waypointRelativePos": 0.42686170212766394,
+      "rotationDegrees": 0.0
+    },
+    {
+      "waypointRelativePos": 1.2885638297872355,
       "rotationDegrees": 0.0
     },
     {
@@ -103,14 +107,14 @@
     "unlimited": false
   },
   "goalEndState": {
-    "velocity": 2.0,
+    "velocity": 0.0,
     "rotation": -90.0
   },
   "reversed": false,
   "folder": "F)LTStatic",
   "idealStartingState": {
     "velocity": 0,
-    "rotation": 132.0
+    "rotation": 135.0
   },
   "useDefaultConstraints": true
 }

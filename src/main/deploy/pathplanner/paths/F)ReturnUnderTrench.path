@@ -20,12 +20,12 @@
         "y": 6.849505464480875
       },
       "prevControl": {
-        "x": 7.802745901639344,
-        "y": 6.19155737704918
+        "x": 7.700908469945354,
+        "y": 6.238480874316942
       },
       "nextControl": {
-        "x": 7.216771190325551,
-        "y": 7.320669655804615
+        "x": 7.267489804645741,
+        "y": 7.343698470830963
       },
       "isLocked": false,
       "linkedName": null
@@ -52,24 +52,24 @@
         "y": 7.44854918032787
       },
       "prevControl": {
-        "x": 4.643756079363798,
-        "y": 7.528796194693691
+        "x": 4.648985493099351,
+        "y": 7.429677877209156
       },
       "nextControl": {
-        "x": 2.726363964489531,
-        "y": 7.2630732656690045
+        "x": 2.685978647686834,
+        "y": 7.493080664294188
       },
       "isLocked": false,
       "linkedName": null
     },
     {
       "anchor": {
-        "x": 2.4053620218579232,
-        "y": 6.849505464480875
+        "x": 2.0296678529062877,
+        "y": 6.621586002372481
       },
       "prevControl": {
-        "x": 2.8038185213661917,
-        "y": 7.005450312567974
+        "x": 2.2878884934756827,
+        "y": 6.879806642941875
       },
       "nextControl": null,
       "isLocked": false,
@@ -78,27 +78,20 @@
   ],
   "rotationTargets": [
     {
-      "waypointRelativePos": 2.638234193789753,
+      "waypointRelativePos": 2.4095744680850975,
       "rotationDegrees": 0.0
     },
     {
-      "waypointRelativePos": 3.197904975682764,
+      "waypointRelativePos": 3.0691489361701887,
+      "rotationDegrees": 0.0
+    },
+    {
+      "waypointRelativePos": 3.6,
       "rotationDegrees": 0.0
     }
   ],
   "constraintZones": [],
-  "pointTowardsZones": [
-    {
-      "fieldPosition": {
-        "x": 4.6,
-        "y": 4.0
-      },
-      "rotationOffset": 180.0,
-      "minWaypointRelativePos": 3.6,
-      "maxWaypointRelativePos": 4.0,
-      "name": "Point Towards Zone"
-    }
-  ],
+  "pointTowardsZones": [],
   "eventMarkers": [],
   "globalConstraints": {
     "maxVelocity": 4.0,
@@ -110,12 +103,12 @@
   },
   "goalEndState": {
     "velocity": 0.0,
-    "rotation": 132.0
+    "rotation": 135.0
   },
   "reversed": false,
   "folder": "F)LTStatic",
   "idealStartingState": {
-    "velocity": 1.5,
+    "velocity": 0.0,
     "rotation": -90.0
   },
   "useDefaultConstraints": true

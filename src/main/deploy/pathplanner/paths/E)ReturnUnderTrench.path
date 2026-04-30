@@ -52,24 +52,24 @@
         "y": 0.6204508196721303
       },
       "prevControl": {
-        "x": 4.643756079363798,
-        "y": 0.5402038053063092
+        "x": 4.648985493099351,
+        "y": 0.6393221227908439
       },
       "nextControl": {
-        "x": 2.726363964489531,
-        "y": 0.8059267343309959
+        "x": 2.685978647686834,
+        "y": 0.5759193357058123
       },
       "isLocked": false,
       "linkedName": null
     },
     {
       "anchor": {
-        "x": 2.4053620218579232,
-        "y": 1.219494535519125
+        "x": 2.0296678529062877,
+        "y": 1.4474139976275193
       },
       "prevControl": {
-        "x": 2.8038185213661917,
-        "y": 1.0635496874320263
+        "x": 2.2878884934756827,
+        "y": 1.189193357058125
       },
       "nextControl": null,
       "isLocked": false,
@@ -78,27 +78,20 @@
   ],
   "rotationTargets": [
     {
-      "waypointRelativePos": 3.197904975682764,
+      "waypointRelativePos": 2.4095744680850975,
       "rotationDegrees": 0.0
     },
     {
-      "waypointRelativePos": 4.0,
+      "waypointRelativePos": 3.0691489361701887,
+      "rotationDegrees": 0.0
+    },
+    {
+      "waypointRelativePos": 3.6,
       "rotationDegrees": 0.0
     }
   ],
   "constraintZones": [],
-  "pointTowardsZones": [
-    {
-      "fieldPosition": {
-        "x": 4.6,
-        "y": 4.069
-      },
-      "rotationOffset": 180.0,
-      "minWaypointRelativePos": 3.6,
-      "maxWaypointRelativePos": 4.0,
-      "name": "Point Towards Zone"
-    }
-  ],
+  "pointTowardsZones": [],
   "eventMarkers": [],
   "globalConstraints": {
     "maxVelocity": 4.0,
@@ -110,7 +103,7 @@
   },
   "goalEndState": {
     "velocity": 0.0,
-    "rotation": -132.0
+    "rotation": -135.0
   },
   "reversed": false,
   "folder": "E)RTStatic",

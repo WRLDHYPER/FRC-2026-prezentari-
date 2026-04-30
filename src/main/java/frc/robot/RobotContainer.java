@@ -221,14 +221,13 @@ public class RobotContainer {
     // Stop roller and partially stow the intake
     controller.triangle().onTrue(Commands.runOnce(intake::partialStow, intake));
 
-    // // Manual start/stop for feeder and roller floor
-    // controller.circle().onTrue(Commands.runOnce(feeder::runForward, feeder));
-    // controller.circle().onTrue(Commands.runOnce(rollerFloor::runForward, rollerFloor));
-
-    // Static 2-meter shot — no heading control, robot must already be aimed
+    // Static 2-meter shot with no heading control
     controller
         .square()
         .whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake));
+
+    // Eject game piece: reverses roller to clear jams
+    controller.circle().whileTrue(Commands.run(intake::eject, intake));
 
     // // Manual start/stop for shooter and hood,
     // // based on dashboard submited values - for tunning

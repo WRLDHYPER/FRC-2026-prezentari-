@@ -7,6 +7,7 @@ import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation3d;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.Timer;
 import frc.robot.constants.VisionConstants;
 import java.util.ArrayList;
@@ -27,7 +28,8 @@ public class VisionIOSim implements VisionIO {
     try {
       layout = AprilTagFieldLayout.loadField(AprilTagFields.kDefaultField);
     } catch (Exception e) {
-      System.err.println("[VisionIOSim] Failed to load AprilTag field layout: " + e.getMessage());
+      DriverStation.reportWarning(
+          "[VisionIOSim] Failed to load AprilTag field layout: " + e.getMessage(), false);
     }
     FIELD_LAYOUT = layout;
   }

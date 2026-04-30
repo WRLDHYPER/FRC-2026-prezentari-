@@ -27,8 +27,9 @@ import frc.robot.constants.DeviceConstants;
 import frc.robot.constants.IntakeConstants;
 
 /**
- * Intake IO implementation for a TalonFX pivot motor with FusedCANcoder feedback and a TalonFX
- * roller motor, all on the CANivore bus.
+ * Intake IO implementation for a TalonFX pivot motor with FusedCANcoder feedback and two TalonFX
+ * roller motors. The pivot motor and CANcoder are on the CANivore bus; roller motors are on the
+ * RoboRIO bus.
  */
 public class IntakeIOTalonFX implements IntakeIO {
   private final TalonFX pivotMotor;

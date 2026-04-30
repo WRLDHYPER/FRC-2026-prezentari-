@@ -7,6 +7,7 @@ import edu.wpi.first.networktables.DoubleArrayEntry;
 import edu.wpi.first.networktables.DoubleEntry;
 import edu.wpi.first.networktables.NetworkTable;
 import edu.wpi.first.networktables.NetworkTableInstance;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.Timer;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +25,8 @@ public class VisionIOLimelight implements VisionIO {
     try {
       layout = AprilTagFieldLayout.loadField(AprilTagFields.kDefaultField);
     } catch (Exception e) {
-      System.err.println("[VisionIOLimelight] Failed to load AprilTag layout: " + e.getMessage());
+      DriverStation.reportWarning(
+          "[VisionIOLimelight] Failed to load AprilTag layout: " + e.getMessage(), false);
     }
     FIELD_LAYOUT = layout;
   }

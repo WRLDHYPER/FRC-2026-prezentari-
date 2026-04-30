@@ -20,8 +20,6 @@ import org.littletonrobotics.junction.Logger;
  */
 public class HubShiftUtil {
 
-  public static final double RUMBLE_WARNING_SECS = 5.0;
-
   private static HubShiftUtil instance;
 
   private boolean redInactiveFirst = false;

@@ -17,7 +17,7 @@ public final class ShootComConstants {
   // Shoot zone: robot targets the hub when on the blue side (X under 4.5 m)
   public static final double SHOOT_ZONE_X_MAX = 4.5;
   public static final double SHOOT_ZONE_Y_MIN = 0.0;
-  public static final double SHOOT_ZONE_Y_MAX = 8;
+  public static final double SHOOT_ZONE_Y_MAX = Constants.FIELD_WIDTH_METERS;
 
   // Y boundary between pass zone 1 (below) and pass zone 2 (above)
   // Y coordinates are the same on both alliances in WPILib coordinates
@@ -28,9 +28,6 @@ public final class ShootComConstants {
   public static final double HEADING_KD = 0.4;
   public static final double HEADING_MAX_VEL_RAD_PER_S = 8.0;
   public static final double HEADING_MAX_ACCEL_RAD_PER_S2 = 20.0;
-
-  // Shooter faces the back of the robot, so we add 180 degrees to aim at the hub
-  public static final double SHOOTER_HEADING_OFFSET_RADIANS = Math.PI;
 
   // Readiness thresholds. Feeder and roller floor only run when both conditions are met.
   /** Heading error threshold (radians) before feeding starts (~3°). */

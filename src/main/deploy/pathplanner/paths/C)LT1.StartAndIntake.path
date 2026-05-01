@@ -1,0 +1,176 @@
+{
+  "version": "2025.0",
+  "waypoints": [
+    {
+      "anchor": {
+        "x": 4.39,
+        "y": 7.43
+      },
+      "prevControl": null,
+      "nextControl": {
+        "x": 5.152228831749936,
+        "y": 7.438961539431404
+      },
+      "isLocked": false,
+      "linkedName": "C)LTStartIntake"
+    },
+    {
+      "anchor": {
+        "x": 7.341144578308468,
+        "y": 7.160325301204193
+      },
+      "prevControl": {
+        "x": 7.007033687397705,
+        "y": 7.269115321967477
+      },
+      "nextControl": {
+        "x": 7.681789718291777,
+        "y": 7.049407660205792
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 7.75,
+        "y": 6.326825046608185
+      },
+      "prevControl": {
+        "x": 7.700658882531226,
+        "y": 6.63311589169454
+      },
+      "nextControl": {
+        "x": 7.796816573495064,
+        "y": 6.036205607984295
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 7.75,
+        "y": 5.075716361930793
+      },
+      "prevControl": {
+        "x": 7.870879872638614,
+        "y": 5.400026962329091
+      },
+      "nextControl": {
+        "x": 7.630237606839372,
+        "y": 4.754403865621516
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 6.713710007137581,
+        "y": 4.849850060233217
+      },
+      "prevControl": {
+        "x": 7.191770349759438,
+        "y": 4.609033382271849
+      },
+      "nextControl": {
+        "x": 6.2520812208145,
+        "y": 5.082389555486007
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 5.929627077767825,
+        "y": 5.52
+      },
+      "prevControl": {
+        "x": 6.3788819881844585,
+        "y": 5.52
+      },
+      "nextControl": {
+        "x": 4.633609027020378,
+        "y": 5.52
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 3.25,
+        "y": 5.52
+      },
+      "prevControl": {
+        "x": 3.0,
+        "y": 5.52
+      },
+      "nextControl": null,
+      "isLocked": false,
+      "linkedName": "C)LTEndIntake"
+    }
+  ],
+  "rotationTargets": [
+    {
+      "waypointRelativePos": 2.295435684647289,
+      "rotationDegrees": -90.0
+    },
+    {
+      "waypointRelativePos": 5.014925373134253,
+      "rotationDegrees": 135.0
+    }
+  ],
+  "constraintZones": [
+    {
+      "name": "Constraints Zone",
+      "minWaypointRelativePos": 4.764348413234275,
+      "maxWaypointRelativePos": 6.0,
+      "constraints": {
+        "maxVelocity": 1.25,
+        "maxAcceleration": 1.0,
+        "maxAngularVelocity": 540.0,
+        "maxAngularAcceleration": 720.0,
+        "nominalVoltage": 12.2,
+        "unlimited": false
+      }
+    }
+  ],
+  "pointTowardsZones": [],
+  "eventMarkers": [
+    {
+      "name": "DeployIntakeTrigger",
+      "waypointRelativePos": 0,
+      "endWaypointRelativePos": null,
+      "command": null
+    },
+    {
+      "name": "PartialStowIntakeTrigger",
+      "waypointRelativePos": 0.25,
+      "endWaypointRelativePos": null,
+      "command": null
+    },
+    {
+      "name": "DeployIntakeTrigger",
+      "waypointRelativePos": 0.5,
+      "endWaypointRelativePos": null,
+      "command": null
+    }
+  ],
+  "globalConstraints": {
+    "maxVelocity": 4.0,
+    "maxAcceleration": 3.5,
+    "maxAngularVelocity": 540.0,
+    "maxAngularAcceleration": 720.0,
+    "nominalVoltage": 12.2,
+    "unlimited": false
+  },
+  "goalEndState": {
+    "velocity": 0,
+    "rotation": 135.0
+  },
+  "reversed": false,
+  "folder": "C)LTOverBump2Sweeps",
+  "idealStartingState": {
+    "velocity": 0,
+    "rotation": 0.0
+  },
+  "useDefaultConstraints": true
+}

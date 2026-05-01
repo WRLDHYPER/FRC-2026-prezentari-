@@ -12,68 +12,68 @@
         "y": 0.6310384605685965
       },
       "isLocked": false,
-      "linkedName": null
+      "linkedName": "C)StartIntake"
     },
     {
       "anchor": {
-        "x": 6.73448166650821,
-        "y": 0.8071533761360978
+        "x": 7.341144578308468,
+        "y": 0.9096746987958069
       },
       "prevControl": {
-        "x": 6.083533120752769,
-        "y": 0.5936528481722502
+        "x": 7.007033687397705,
+        "y": 0.8008846780325234
       },
       "nextControl": {
-        "x": 7.124817232186052,
-        "y": 0.9351770884535932
+        "x": 7.681789718291777,
+        "y": 1.0205923397942076
       },
       "isLocked": false,
       "linkedName": null
     },
     {
       "anchor": {
-        "x": 7.82365608061146,
-        "y": 1.7743628036399821
+        "x": 7.75,
+        "y": 1.743174953391815
       },
       "prevControl": {
-        "x": 7.560086921120887,
-        "y": 1.2570382160109626
+        "x": 7.700658882531226,
+        "y": 1.43688410830546
       },
       "nextControl": {
-        "x": 8.081054922412825,
-        "y": 2.279576501435457
+        "x": 7.796816573495064,
+        "y": 2.0337943920157047
       },
       "isLocked": false,
       "linkedName": null
     },
     {
       "anchor": {
-        "x": 7.82365608061146,
-        "y": 3.2714764994685197
+        "x": 7.75,
+        "y": 2.9942836380692075
       },
       "prevControl": {
-        "x": 8.087710808566277,
-        "y": 2.8404717944052247
+        "x": 7.870879872638614,
+        "y": 2.6699730376709088
       },
       "nextControl": {
-        "x": 7.644520219760782,
-        "y": 3.5638719413915196
+        "x": 7.630237606839372,
+        "y": 3.315596134378484
       },
       "isLocked": false,
       "linkedName": null
     },
     {
       "anchor": {
-        "x": 6.73448166650821,
-        "y": 3.633649788083731
+        "x": 6.713710007137581,
+        "y": 3.2201499397667828
       },
       "prevControl": {
-        "x": 7.212542009130067,
-        "y": 3.874466466045099
+        "x": 7.191770349759438,
+        "y": 3.460966617728151
       },
       "nextControl": {
-        "x": 6.272852880185129,
-        "y": 3.401110292830941
+        "x": 6.2520812208145,
+        "y": 2.987610444513993
       },
       "isLocked": false,
       "linkedName": null
@@ -84,12 +84,12 @@
         "y": 2.55
       },
       "prevControl": {
-        "x": 6.253338735294649,
-        "y": 2.8615136230001745
+        "x": 6.3788819881844585,
+        "y": 2.55
       },
       "nextControl": {
-        "x": 4.956785850539703,
-        "y": 1.613817171080233
+        "x": 4.633609027020378,
+        "y": 2.55
       },
       "isLocked": false,
       "linkedName": null
@@ -100,18 +100,60 @@
         "y": 2.55
       },
       "prevControl": {
-        "x": 3.034758053925635,
-        "y": 2.6771648719187815
+        "x": 3.0,
+        "y": 2.55
       },
       "nextControl": null,
       "isLocked": false,
-      "linkedName": null
+      "linkedName": "C)EndIntake"
     }
   ],
-  "rotationTargets": [],
-  "constraintZones": [],
+  "rotationTargets": [
+    {
+      "waypointRelativePos": 2.295435684647289,
+      "rotationDegrees": 90.0
+    },
+    {
+      "waypointRelativePos": 5.014925373134253,
+      "rotationDegrees": -135.0
+    }
+  ],
+  "constraintZones": [
+    {
+      "name": "Constraints Zone",
+      "minWaypointRelativePos": 4.764348413234275,
+      "maxWaypointRelativePos": 6.0,
+      "constraints": {
+        "maxVelocity": 1.25,
+        "maxAcceleration": 1.0,
+        "maxAngularVelocity": 540.0,
+        "maxAngularAcceleration": 720.0,
+        "nominalVoltage": 12.2,
+        "unlimited": false
+      }
+    }
+  ],
   "pointTowardsZones": [],
-  "eventMarkers": [],
+  "eventMarkers": [
+    {
+      "name": "DeployIntakeTrigger",
+      "waypointRelativePos": 0,
+      "endWaypointRelativePos": null,
+      "command": null
+    },
+    {
+      "name": "PartialStowIntakeTrigger",
+      "waypointRelativePos": 0.25,
+      "endWaypointRelativePos": null,
+      "command": null
+    },
+    {
+      "name": "DeployIntakeTrigger",
+      "waypointRelativePos": 0.5,
+      "endWaypointRelativePos": null,
+      "command": null
+    }
+  ],
   "globalConstraints": {
     "maxVelocity": 4.0,
     "maxAcceleration": 3.5,

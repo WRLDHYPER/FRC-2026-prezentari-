@@ -8,8 +8,8 @@
       },
       "prevControl": null,
       "nextControl": {
-        "x": 5.553783102803058,
-        "y": 0.67652563116246
+        "x": 5.554356144872234,
+        "y": 0.64
       },
       "isLocked": false,
       "linkedName": null
@@ -33,11 +33,11 @@
     {
       "anchor": {
         "x": 7.8,
-        "y": 3.375
+        "y": 3.5
       },
       "prevControl": {
         "x": 7.876913528941284,
-        "y": 2.6417451217297523
+        "y": 2.7667451217297523
       },
       "nextControl": null,
       "isLocked": false,
@@ -50,7 +50,19 @@
   "eventMarkers": [
     {
       "name": "DeployIntakeTrigger",
-      "waypointRelativePos": 0.1,
+      "waypointRelativePos": 0.05,
+      "endWaypointRelativePos": null,
+      "command": null
+    },
+    {
+      "name": "PartialStowIntakeTrigger",
+      "waypointRelativePos": 0.3,
+      "endWaypointRelativePos": null,
+      "command": null
+    },
+    {
+      "name": "DeployIntakeTrigger",
+      "waypointRelativePos": 0.5,
       "endWaypointRelativePos": null,
       "command": null
     }
@@ -68,7 +80,7 @@
     "rotation": 90.0
   },
   "reversed": false,
-  "folder": "A)RTSafe2Loads",
+  "folder": "A)RTUnderTrench2Sweeps",
   "idealStartingState": {
     "velocity": 0,
     "rotation": 0.0

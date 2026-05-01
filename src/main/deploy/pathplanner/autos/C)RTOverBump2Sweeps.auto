@@ -3,7 +3,38 @@
   "command": {
     "type": "sequential",
     "data": {
-      "commands": []
+      "commands": [
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)1.StartAndIntake"
+          }
+        },
+        {
+          "type": "named",
+          "data": {
+            "name": "ShootCommand3.5s"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)2.ShootAndGoToIntake"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "C)3.SecondIntakeSweep"
+          }
+        },
+        {
+          "type": "named",
+          "data": {
+            "name": "ShootCommand3.5s"
+          }
+        }
+      ]
     }
   },
   "resetOdom": true,

@@ -3,9 +3,11 @@
   "robotLength": 0.8,
   "holonomicMode": true,
   "pathFolders": [
-    "A)RTSafe2Loads",
+    "A)RTUnderTrench2Sweeps",
+    "A)LTUnderTrench2Sweeps",
     "B)Mid1Load",
-    "C)RTOverBump2Sweeps"
+    "C)RTOverBump2Sweeps",
+    "C)LTOverBump2Sweeps"
   ],
   "autoFolders": [],
   "defaultMaxVel": 4.0,

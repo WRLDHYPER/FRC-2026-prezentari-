@@ -42,6 +42,8 @@ public final class VisionConstants {
   public static final double VISION_THETA_STD_DEV = 9999.0; // single-tag heading not trusted
   // Clamp tag distance to avoid crazy values in the noise formula
   public static final double MAX_TAG_DISTANCE_FOR_STD_DEV = 7.0; // meters
+  // Maximum |Z| from MegaTag2 3D pose solve — robot is on the ground (bumps are ~16.5 cm tall)
+  public static final double MAX_POSE_Z_METERS = 0.5;
 
   // Index of the back camera. During shooting it gets a relaxed rotation filter
   // so it can still correct while the heading PID is turning.

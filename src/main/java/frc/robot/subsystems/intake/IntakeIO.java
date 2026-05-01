@@ -29,8 +29,14 @@ public interface IntakeIO {
   /** Updates the set of loggable inputs. */
   public default void updateInputs(IntakeIOInputs inputs) {}
 
-  /** Run pivot to a position using MotionMagic (mechanism/axle rotations). */
+  /** Run pivot to a position using MotionMagic Slot 0 (mechanism/axle rotations). */
   public default void setPivotPosition(double positionRotations) {}
+
+  /**
+   * Run pivot to a position using PositionVoltage Slot 1 — no motion profile, for fast tracking
+   * during shake.
+   */
+  public default void setPivotPositionFast(double positionRotations) {}
 
   /** Run pivot open loop at the specified voltage. */
   public default void setPivotVoltage(double volts) {}

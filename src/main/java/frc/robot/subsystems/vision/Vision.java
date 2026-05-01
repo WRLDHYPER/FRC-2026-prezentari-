@@ -9,6 +9,7 @@ import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.Constants;
@@ -164,6 +165,18 @@ public class Vision extends SubsystemBase {
       }
       // If we don't have a good reading yet, skip to avoid corrupting an uninitialized pose.
     }
+
+    // Log and alert whenever the estimated pose goes outside the field — useful for diagnosing
+    // odometry divergence in post-match log review and real-time DS console.
+    boolean odomHealthy = isPoseInsideField(currentPose);
+    Logger.recordOutput("Vision/OdometryHealthy", odomHealthy);
+    if (!odomHealthy) {
+      DriverStation.reportWarning(
+          String.format(
+              "[Vision] Odometry outside field: (%.2f, %.2f)",
+              currentPose.getX(), currentPose.getY()),
+          false);
+    }
   }
 
   /**
@@ -181,6 +194,10 @@ public class Vision extends SubsystemBase {
 
     // Reject poses outside field bounds
     if (!isPoseInsideField(pose)) return null;
+
+    // Reject if the 3D height solve is wildly wrong — the robot is on the ground so |Z| should
+    // be well under 0.5 m even at the top of a bump (~16.5 cm). A large Z signals corrupted data.
+    if (Math.abs(in.poseZ) > VisionConstants.MAX_POSE_Z_METERS) return null;
 
     // Skip if rotating too fast since MegaTag2 accuracy drops with yaw rate
     if (Math.abs(omega) > VisionConstants.MAX_VISION_OMEGA_RAD_PER_SEC) return null;

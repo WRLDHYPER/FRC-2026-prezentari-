@@ -13,6 +13,7 @@ public interface VisionIO {
     // Robot pose on field in WPILib blue-origin frame
     public double poseX = 0.0; // meters
     public double poseY = 0.0; // meters
+    public double poseZ = 0.0; // meters — non-zero if 3D solve is wrong (robot should be on ground)
     public double poseYawDegrees = 0.0; // degrees
     public double latencySeconds = 0.0;
     // FPGA timestamp at which the frame was captured (getFPGATimestamp - latency)

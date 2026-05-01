@@ -8,6 +8,7 @@ import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
+import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -39,6 +40,7 @@ public class IntakeIOTalonFX implements IntakeIO {
 
   // Pivot control requests
   private final MotionMagicVoltage motionMagicRequest = new MotionMagicVoltage(0.0).withSlot(0);
+  private final PositionVoltage positionRequest = new PositionVoltage(0.0).withSlot(1);
   private final VoltageOut pivotVoltageRequest = new VoltageOut(0.0);
 
   // Roller control
@@ -96,6 +98,14 @@ public class IntakeIOTalonFX implements IntakeIO {
     pivotConfig.Slot0.kA = IntakeConstants.PIVOT_KA;
     pivotConfig.Slot0.kG = IntakeConstants.PIVOT_KG;
     pivotConfig.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
+    pivotConfig.Slot1.kP = IntakeConstants.SHAKE_KP;
+    pivotConfig.Slot1.kI = IntakeConstants.SHAKE_KI;
+    pivotConfig.Slot1.kD = IntakeConstants.SHAKE_KD;
+    pivotConfig.Slot1.kS = IntakeConstants.SHAKE_KS;
+    pivotConfig.Slot1.kV = IntakeConstants.SHAKE_KV;
+    pivotConfig.Slot1.kA = IntakeConstants.SHAKE_KA;
+    pivotConfig.Slot1.kG = IntakeConstants.SHAKE_KG;
+    pivotConfig.Slot1.GravityType = GravityTypeValue.Arm_Cosine;
     pivotConfig.MotionMagic.MotionMagicCruiseVelocity =
         IntakeConstants.MOTION_MAGIC_CRUISE_VELOCITY;
     pivotConfig.MotionMagic.MotionMagicAcceleration = IntakeConstants.MOTION_MAGIC_ACCELERATION;
@@ -172,6 +182,11 @@ public class IntakeIOTalonFX implements IntakeIO {
   @Override
   public void setPivotPosition(double positionRotations) {
     pivotMotor.setControl(motionMagicRequest.withPosition(positionRotations));
+  }
+
+  @Override
+  public void setPivotPositionFast(double positionRotations) {
+    pivotMotor.setControl(positionRequest.withPosition(positionRotations));
   }
 
   @Override

@@ -24,7 +24,7 @@ public class IntakeIOSim implements IntakeIO {
   private final DCMotorSim rollerSim;
   private final IntakeSimulation intakeSimulation;
 
-  private final PIDController pivotController = new PIDController(20.0, 0.0, 0.0);
+  private final PIDController pivotController = new PIDController(80.0, 0.0, 0.0);
   private boolean pivotClosedLoop = false;
   private double pivotAppliedVolts = 0.0;
   private double rollerAppliedVolts = 0.0;
@@ -101,6 +101,12 @@ public class IntakeIOSim implements IntakeIO {
 
   @Override
   public void setPivotPosition(double positionRotations) {
+    pivotClosedLoop = true;
+    pivotController.setSetpoint(positionRotations);
+  }
+
+  @Override
+  public void setPivotPositionFast(double positionRotations) {
     pivotClosedLoop = true;
     pivotController.setSetpoint(positionRotations);
   }

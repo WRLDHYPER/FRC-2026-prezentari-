@@ -35,6 +35,20 @@ public final class IntakeConstants {
   // Slow retract rate during shooting to push fuel forward without jamming
   public static final double SLOW_PARTIAL_STOW_RATE_ROT_PER_S = 0.15;
 
+  // Shake oscillation during shooting — pivot bounces between partial stow and this lower position
+  public static final double PIVOT_SHOOT_SHAKE_LOW_ROTATIONS = 0.08;
+  // Full period of one shake cycle in seconds (half-period per direction)
+  public static final double SHOOT_SHAKE_PERIOD_S = 0.5;
+
+  // Slot 1 gains for fast position tracking during SHOOT_SHAKING (no motion profile)
+  public static final double SHAKE_KP = 150.0;
+  public static final double SHAKE_KI = 0.0;
+  public static final double SHAKE_KD = 5.0;
+  public static final double SHAKE_KS = PIVOT_KS;
+  public static final double SHAKE_KV = PIVOT_KV;
+  public static final double SHAKE_KA = 0.0;
+  public static final double SHAKE_KG = PIVOT_KG;
+
   // Voltage commands
   public static final double ROLLER_INTAKE_VOLTS = 12.0;
   public static final double ROLLER_EJECT_VOLTS = -4.0;

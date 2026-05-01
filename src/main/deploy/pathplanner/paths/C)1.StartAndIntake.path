@@ -1,0 +1,111 @@
+{
+  "version": "2025.0",
+  "waypoints": [
+    {
+      "anchor": {
+        "x": 4.39,
+        "y": 0.64
+      },
+      "prevControl": null,
+      "nextControl": {
+        "x": 5.3900000000000015,
+        "y": 0.64
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 6.9226732534333655,
+        "y": 0.8074544037415377
+      },
+      "prevControl": {
+        "x": 6.46851930802652,
+        "y": 0.7844571529576252
+      },
+      "nextControl": {
+        "x": 7.275835376070455,
+        "y": 0.825337674345712
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 7.82365608061146,
+        "y": 1.7743628036399821
+      },
+      "prevControl": {
+        "x": 7.82365608061146,
+        "y": 1.3568341764111072
+      },
+      "nextControl": {
+        "x": 7.82365608061146,
+        "y": 2.1783053622351396
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 7.82365608061146,
+        "y": 3.122174512589329
+      },
+      "prevControl": {
+        "x": 7.814837299534969,
+        "y": 2.6812354587646734
+      },
+      "nextControl": {
+        "x": 7.830981144247053,
+        "y": 3.488427694369043
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 3.25,
+        "y": 2.55
+      },
+      "prevControl": {
+        "x": 2.8432638859360697,
+        "y": 2.55
+      },
+      "nextControl": null,
+      "isLocked": false,
+      "linkedName": null
+    }
+  ],
+  "rotationTargets": [
+    {
+      "waypointRelativePos": 0.1,
+      "rotationDegrees": 0.0
+    },
+    {
+      "waypointRelativePos": 1.8556016597510143,
+      "rotationDegrees": 90.0
+    }
+  ],
+  "constraintZones": [],
+  "pointTowardsZones": [],
+  "eventMarkers": [],
+  "globalConstraints": {
+    "maxVelocity": 4.0,
+    "maxAcceleration": 3.5,
+    "maxAngularVelocity": 540.0,
+    "maxAngularAcceleration": 720.0,
+    "nominalVoltage": 12.2,
+    "unlimited": false
+  },
+  "goalEndState": {
+    "velocity": 0,
+    "rotation": -135.0
+  },
+  "reversed": false,
+  "folder": "C)RTOverBump2Sweeps",
+  "idealStartingState": {
+    "velocity": 0,
+    "rotation": 0.0
+  },
+  "useDefaultConstraints": true
+}

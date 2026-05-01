@@ -12,7 +12,7 @@
         "y": 2.8548072289130926
       },
       "isLocked": false,
-      "linkedName": "C)EndIntake"
+      "linkedName": "C)RTEndIntake"
     },
     {
       "anchor": {
@@ -20,7 +20,7 @@
         "y": 0.7673593593121222
       },
       "prevControl": {
-        "x": 1.6650931450270672,
+        "x": 1.6650931450270674,
         "y": 1.1823921618785267
       },
       "nextControl": {
@@ -41,7 +41,7 @@
       },
       "nextControl": null,
       "isLocked": false,
-      "linkedName": "C)StartIntake"
+      "linkedName": "C)RTStartIntake"
     }
   ],
   "rotationTargets": [

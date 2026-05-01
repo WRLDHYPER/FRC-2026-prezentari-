@@ -7,13 +7,13 @@
         {
           "type": "path",
           "data": {
-            "pathName": "A)1.StartAndFirstIntake"
+            "pathName": "A)RT1.StartAndFirstIntake"
           }
         },
         {
           "type": "path",
           "data": {
-            "pathName": "A)2.ReturnToShoot"
+            "pathName": "A)RT2.ReturnToShoot"
           }
         },
         {
@@ -25,13 +25,13 @@
         {
           "type": "path",
           "data": {
-            "pathName": "A)3.SecondIntake"
+            "pathName": "A)RT3.SecondIntake"
           }
         },
         {
           "type": "path",
           "data": {
-            "pathName": "A)2.ReturnToShoot"
+            "pathName": "A)RT2.ReturnToShoot"
           }
         },
         {

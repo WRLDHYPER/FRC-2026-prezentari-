@@ -12,7 +12,7 @@
         "y": 0.6943606854693336
       },
       "isLocked": false,
-      "linkedName": "A)FirstShootEnd"
+      "linkedName": "A)RTFirstShootEnd"
     },
     {
       "anchor": {
@@ -80,16 +80,16 @@
     },
     {
       "anchor": {
-        "x": 7.8,
-        "y": 3.35
+        "x": 7.6,
+        "y": 3.5
       },
       "prevControl": {
-        "x": 7.348809808399846,
-        "y": 3.5052815206238543
+        "x": 7.148809808399846,
+        "y": 3.6552815206238543
       },
       "nextControl": null,
       "isLocked": false,
-      "linkedName": "A)SecondIntakeEnd"
+      "linkedName": "A)RTFirstIntakeEnd"
     }
   ],
   "rotationTargets": [

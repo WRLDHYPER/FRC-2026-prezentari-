@@ -7,7 +7,7 @@
         {
           "type": "path",
           "data": {
-            "pathName": "C)1.StartAndIntake"
+            "pathName": "C)RT1.StartAndIntake"
           }
         },
         {
@@ -19,13 +19,13 @@
         {
           "type": "path",
           "data": {
-            "pathName": "C)2.ShootAndGoToIntake"
+            "pathName": "C)RT2.ShootAndGoToIntake"
           }
         },
         {
           "type": "path",
           "data": {
-            "pathName": "C)3.SecondIntakeSweep"
+            "pathName": "C)RT3.SecondIntakeSweep"
           }
         },
         {

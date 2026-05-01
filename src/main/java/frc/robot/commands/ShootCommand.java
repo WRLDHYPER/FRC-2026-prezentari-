@@ -12,6 +12,7 @@ import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.constants.Constants;
+import frc.robot.constants.IntakeConstants;
 import frc.robot.constants.ShootComConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.feeder.Feeder;
@@ -62,9 +63,19 @@ public class ShootCommand extends Command {
               ShootComConstants.HEADING_MAX_VEL_RAD_PER_S,
               ShootComConstants.HEADING_MAX_ACCEL_RAD_PER_S2));
 
+  private enum ShakePhase {
+    /** Slowly stowing toward partial stow position for the first time. */
+    INITIAL_STOW,
+    /** Redeploying back to intake position to shake loose stuck fuel. */
+    REDEPLOYING,
+    /** Slowly stowing again after the shake redeploy. */
+    RESTOWING
+  }
+
   private TargetType targetType = TargetType.HUB;
   // Saved here so isReadyToFire() can read it without recalculating each call.
   private Rotation2d currentTargetHeading = Rotation2d.kZero;
+  private ShakePhase shakePhase = ShakePhase.INITIAL_STOW;
 
   /** Aims and shoots without any driver translation input. Robot stays in place while aiming. */
   public ShootCommand(
@@ -147,6 +158,7 @@ public class ShootCommand extends Command {
   @Override
   public void initialize() {
     headingController.reset(drive.getRotation().getRadians());
+    shakePhase = ShakePhase.INITIAL_STOW;
     updateTargetType();
     // Pre-seed shooter/hood so they start spinning before the first execute tick
     applyShooterState();
@@ -175,8 +187,24 @@ public class ShootCommand extends Command {
     if (ready) {
       rollerFloor.runForward();
       feeder.runForward();
-      // Slowly move the intake toward partial stow to push fuel into the feeder without jamming.
-      intake.slowPartialStow();
+      // Move the intake toward partial stow, then shake it back to deployed once to unstick fuel.
+      switch (shakePhase) {
+        case INITIAL_STOW -> {
+          intake.slowPartialStow();
+          if (intake.getPivotPosition()
+              >= IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS
+                  - IntakeConstants.PIVOT_AT_GOAL_TOLERANCE_ROTATIONS) {
+            shakePhase = ShakePhase.REDEPLOYING;
+          }
+        }
+        case REDEPLOYING -> {
+          intake.deploy();
+          if (intake.isDeployed()) {
+            shakePhase = ShakePhase.RESTOWING;
+          }
+        }
+        case RESTOWING -> intake.slowPartialStow();
+      }
     } else {
       rollerFloor.stop();
       feeder.stop();

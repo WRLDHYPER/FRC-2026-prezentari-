@@ -33,7 +33,7 @@ public final class IntakeConstants {
   public static final double MOTION_MAGIC_ACCELERATION = 8.0;
 
   // Slow retract rate during shooting to push fuel forward without jamming
-  public static final double SLOW_PARTIAL_STOW_RATE_ROT_PER_S = 0.15;
+  public static final double SLOW_PARTIAL_STOW_RATE_ROT_PER_S = 0.16;
 
   // Shake oscillation during shooting — pivot bounces between partial stow and this lower position
   public static final double PIVOT_SHOOT_SHAKE_LOW_ROTATIONS = 0.08;

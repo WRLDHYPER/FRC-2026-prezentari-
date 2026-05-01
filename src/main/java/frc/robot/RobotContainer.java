@@ -105,17 +105,7 @@ public class RobotContainer {
         feeder = new Feeder(new FeederIOTalonFX());
         shooter = new Shooter(new ShooterIOTalonFX());
         hood = new Hood(new HoodIOTalonFX());
-        vision =
-            new Vision(
-                drive,
-                () ->
-                    (shootCommand != null && shootCommand.isScheduled())
-                        || (staticShootCmd2m != null && staticShootCmd2m.isScheduled())
-                        || (staticShootCmd35m != null && staticShootCmd35m.isScheduled()),
-                cameraTransforms(),
-                new VisionIOLimelight("limelight-left"),
-                new VisionIOLimelight("limelight-right"),
-                new VisionIOLimelight("limelight-back"));
+        vision = new Vision(drive, cameraTransforms(), new VisionIOLimelight("limelight-back"));
         break;
 
       case SIM:
@@ -150,17 +140,7 @@ public class RobotContainer {
         vision =
             new Vision(
                 drive,
-                () ->
-                    (shootCommand != null && shootCommand.isScheduled())
-                        || (staticShootCmd2m != null && staticShootCmd2m.isScheduled())
-                        || (staticShootCmd35m != null && staticShootCmd35m.isScheduled()),
                 cameraTransforms(),
-                new VisionIOSim(
-                    driveSimulation::getSimulatedDriveTrainPose,
-                    VisionConstants.ROBOT_TO_LIMELIGHT_LEFT),
-                new VisionIOSim(
-                    driveSimulation::getSimulatedDriveTrainPose,
-                    VisionConstants.ROBOT_TO_LIMELIGHT_RIGHT),
                 new VisionIOSim(
                     driveSimulation::getSimulatedDriveTrainPose,
                     VisionConstants.ROBOT_TO_LIMELIGHT_BACK));
@@ -181,7 +161,7 @@ public class RobotContainer {
         feeder = new Feeder(new FeederIO() {});
         shooter = new Shooter(new ShooterIO() {});
         hood = new Hood(new HoodIO() {});
-        vision = new Vision(drive, new VisionIO() {}, new VisionIO() {}, new VisionIO() {});
+        vision = new Vision(drive, new VisionIO() {});
         break;
     }
 
@@ -212,7 +192,7 @@ public class RobotContainer {
 
     // Set up auto routines
     autoChooser =
-        new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser("None"));
+        new LoggedDashboardChooser<>("Auto Chooser", AutoBuilder.buildAutoChooser("None"));
 
     configureButtonBindings();
   }
@@ -310,13 +290,9 @@ public class RobotContainer {
                 .ignoringDisable(true));
   }
 
-  /** Returns camera transforms in left, right, back order to match the VisionIO constructor. */
+  /** Returns camera transforms to match the VisionIO constructor. */
   private static Transform3d[] cameraTransforms() {
-    return new Transform3d[] {
-      VisionConstants.ROBOT_TO_LIMELIGHT_LEFT,
-      VisionConstants.ROBOT_TO_LIMELIGHT_RIGHT,
-      VisionConstants.ROBOT_TO_LIMELIGHT_BACK
-    };
+    return new Transform3d[] {VisionConstants.ROBOT_TO_LIMELIGHT_BACK};
   }
 
   /** Called every loop to update 3D component poses for AdvantageScope visualization. */

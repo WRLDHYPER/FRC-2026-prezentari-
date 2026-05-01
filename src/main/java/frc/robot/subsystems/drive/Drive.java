@@ -53,6 +53,9 @@ import org.littletonrobotics.junction.Logger;
 
 public class Drive extends SubsystemBase {
   static final double ODOMETRY_FREQUENCY = 250.0;
+  // Max plausible wheel travel per 250 Hz odometry sample (4 ms). Robot top speed ~5 m/s → 0.02 m
+  // per sample. Anything above 0.1 m (≈ 25 m/s) cannot be real and signals an encoder reset.
+  private static final double MAX_WHEEL_DELTA_METERS_PER_SAMPLE = 0.1;
   public static final double DRIVE_BASE_RADIUS =
       Math.max(
           Math.max(
@@ -285,12 +288,25 @@ public class Drive extends SubsystemBase {
     // Update odometry, capped to the buffer size to avoid index out of bounds on CAN bursts.
     double[] sampleTimestamps = modules[0].getOdometryTimestamps();
     int sampleCount = Math.min(sampleTimestamps.length, Module.MAX_ODOMETRY_SAMPLES);
+    outer:
     for (int i = 0; i < sampleCount; i++) {
       // Copy into pre-allocated buffers to avoid allocations and prevent aliasing issues.
       for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
         SwerveModulePosition src = modules[moduleIndex].getOdometryPositions()[i];
-        moduleDeltas[moduleIndex].distanceMeters =
-            src.distanceMeters - lastModulePositions[moduleIndex].distanceMeters;
+        double delta = src.distanceMeters - lastModulePositions[moduleIndex].distanceMeters;
+        // Guard against TalonFX encoder resets: if a motor controller brownouts and resets its
+        // encoder, the delta would be impossibly large. Advance the tracking position and skip
+        // this entire sample to prevent a massive odometry jump.
+        if (Math.abs(delta) > MAX_WHEEL_DELTA_METERS_PER_SAMPLE) {
+          Logger.recordOutput("Drive/EncoderResetDetectedModule", moduleIndex);
+          for (int m = 0; m < 4; m++) {
+            SwerveModulePosition s = modules[m].getOdometryPositions()[i];
+            lastModulePositions[m].distanceMeters = s.distanceMeters;
+            lastModulePositions[m].angle = s.angle;
+          }
+          continue outer;
+        }
+        moduleDeltas[moduleIndex].distanceMeters = delta;
         moduleDeltas[moduleIndex].angle = src.angle;
         odometryModulePositions[moduleIndex].distanceMeters = src.distanceMeters;
         odometryModulePositions[moduleIndex].angle = src.angle;

@@ -49,9 +49,6 @@ public class VisionIOLimelight implements VisionIO {
   // NT entry for sending robot orientation to Limelight (needed for MegaTag2)
   private final DoubleArrayEntry orientationEntry;
 
-  // Track the NT "last change" timestamp to detect stale data between cycles
-  private long lastBotposeChangeUs = -1;
-
   // Reused buffers to avoid allocations every loop
   private final double[] orientationBuf = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
   private final List<Pose3d> tagPosesBuf = new ArrayList<>();
@@ -73,15 +70,7 @@ public class VisionIOLimelight implements VisionIO {
     double[] botpose = botposeEntry.get(EMPTY_DOUBLE_ARRAY);
     double tv = tvEntry.get(0.0);
 
-    // Reject data if the NT entry hasn't changed since our last read — the Limelight hasn't
-    // published a new frame. This prevents frozen values (camera glitch, match-to-match NT
-    // persistence) from being treated as fresh current-cycle data.
-    long currentChangeUs = botposeEntry.getLastChange();
-    boolean isNewFrame = currentChangeUs != lastBotposeChangeUs;
-    lastBotposeChangeUs = currentChangeUs;
-
-    inputs.hasTarget = tv > 0.5 && isNewFrame;
-    // If the entry has ever been updated, the Limelight is connected
+    inputs.hasTarget = tv > 0.5;
     inputs.connected = botposeEntry.getLastChange() > 0;
 
     if (inputs.hasTarget && botpose.length >= 7) {
@@ -112,10 +101,10 @@ public class VisionIOLimelight implements VisionIO {
 
     // Read raw fiducials and find the worst ambiguity. Also grab tag poses for visualization.
     double[] raw = rawFiducialsEntry.get(EMPTY_DOUBLE_ARRAY);
-    // Default to worst-case ambiguity. Only lower it when actual rawfiducials data is present.
-    // If rawfiducials is empty (NT not yet updated, camera glitch) the value stays at 1.0
-    // and correctly fails the ambiguity filter rather than passing as "perfect."
-    double worstAmbiguity = 1.0;
+    // Default to worst-case ambiguity when rawfiducials is empty (NT not yet updated, camera
+    // glitch) so it correctly fails the ambiguity filter. When data is present, start at 0.0
+    // so Math.max correctly finds the highest ambiguity among all visible tags.
+    double worstAmbiguity = raw.length >= RAW_FIDUCIALS_STRIDE ? 0.0 : 1.0;
     tagPosesBuf.clear();
     for (int i = 0; i + RAW_FIDUCIALS_STRIDE <= raw.length; i += RAW_FIDUCIALS_STRIDE) {
       worstAmbiguity = Math.max(worstAmbiguity, raw[i + 6]); // index 6 = ambiguity

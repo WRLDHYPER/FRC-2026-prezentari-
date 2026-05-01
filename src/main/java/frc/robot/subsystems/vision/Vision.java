@@ -15,7 +15,6 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.Constants;
 import frc.robot.constants.VisionConstants;
 import frc.robot.subsystems.drive.Drive;
-import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -33,8 +32,6 @@ public class Vision extends SubsystemBase {
   private final VisionIOInputsAutoLogged[] inputs;
   // Robot-to-camera transforms used for drawing rays in AdvantageScope.
   private final Transform3d[] robotToCameras;
-  // Returns true while a ShootCommand is running.
-  private final BooleanSupplier isShooting;
 
   // Odometry seeding state
   private boolean hasSeededFromVision = false;
@@ -42,7 +39,7 @@ public class Vision extends SubsystemBase {
 
   /**
    * Marks vision as already seeded, for example when PathPlanner resets the pose at auto start.
-   * This lets vision start contributing corrections right away.
+   * This lets vision start contributing corrections right away without overwriting the preset pose.
    */
   public void markSeeded() {
     hasSeededFromVision = true;
@@ -51,15 +48,11 @@ public class Vision extends SubsystemBase {
 
   /**
    * @param drive The drive subsystem that receives the vision measurements.
-   * @param isShooting Returns true while shooting. The back camera gets a relaxed rotation filter
-   *     while shooting so it can still contribute while the heading PID is turning.
    * @param robotToCameras Robot-to-camera transforms for drawing rays. Pass empty array to skip.
    * @param ios One VisionIO per camera, in order: left, right, back.
    */
-  public Vision(
-      Drive drive, BooleanSupplier isShooting, Transform3d[] robotToCameras, VisionIO... ios) {
+  public Vision(Drive drive, Transform3d[] robotToCameras, VisionIO... ios) {
     this.drive = drive;
-    this.isShooting = isShooting;
     this.ios = ios;
     this.robotToCameras = robotToCameras;
     this.inputs = new VisionIOInputsAutoLogged[ios.length];
@@ -68,36 +61,28 @@ public class Vision extends SubsystemBase {
     }
   }
 
-  /** Overload without isShooting. The back camera reseed during shooting is disabled. */
-  public Vision(Drive drive, Transform3d[] robotToCameras, VisionIO... ios) {
-    this(drive, () -> false, robotToCameras, ios);
-  }
-
   /** Convenience overload that skips ray logging (used for REPLAY stubs). */
   public Vision(Drive drive, VisionIO... ios) {
-    this(drive, () -> false, new Transform3d[0], ios);
+    this(drive, new Transform3d[0], ios);
   }
 
   @Override
   public void periodic() {
     double headingDeg = drive.getRotation().getDegrees();
-
-    // Get robot speed once and reuse it for all camera checks this cycle.
     ChassisSpeeds speeds = drive.getChassisSpeeds();
     double robotSpeed = Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond);
     double omega = speeds.omegaRadiansPerSecond;
     Pose2d currentPose = drive.getPose();
-
     double now = Timer.getFPGATimestamp();
     double yawRateDegPerSec = Math.toDegrees(omega);
     double pitchDeg = drive.getGyroPitchDegrees();
     double rollDeg = drive.getGyroRollDegrees();
+
     int candidateCount = 0;
     VisionCandidate bestCandidate = null;
 
     for (int i = 0; i < ios.length; i++) {
       // Send robot orientation to the Limelight before reading pose. MegaTag2 needs this.
-      // Including pitch and roll helps it correct for tilting on ramps or bumps.
       ios[i].setRobotOrientation(headingDeg, yawRateDegPerSec, pitchDeg, rollDeg);
 
       ios[i].updateInputs(inputs[i]);
@@ -117,61 +102,38 @@ public class Vision extends SubsystemBase {
       }
     }
 
-    // While shooting, re-check the back camera without the rotation speed filter.
-    // The back camera faces the hub so it usually sees tags clearly, but the heading PID
-    // causes us to be spinning so the normal filter would block it.
-    // All other checks still apply.
-    boolean shootReseedApplied = false;
-    if (isShooting.getAsBoolean() && VisionConstants.BACK_CAMERA_INDEX < ios.length) {
-      VisionCandidate shootCandidate =
-          evaluateCamera(VisionConstants.BACK_CAMERA_INDEX, 0.0, robotSpeed, currentPose, now);
-      if (shootCandidate != null) {
-        // Back camera during shooting is usually the best source, so use it.
-        bestCandidate = shootCandidate;
-        shootReseedApplied = true;
-      }
-    }
-    Logger.recordOutput("Vision/ShootReseedApplied", shootReseedApplied);
+    Logger.recordOutput("Vision/CandidateCount", candidateCount);
 
     if (bestCandidate != null) {
-      boolean isStale =
-          (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
-      boolean poseInsideField = isPoseInsideField(currentPose);
-      // Only hard-reset the pose when we have a solid multi-tag reading.
-      // This prevents a bad single-tag reading from jumping the pose to the wrong place.
-      // When already outside the field, drop the score requirement — any multi-tag reading is
-      // better than staying in an impossible state.
-      boolean highQuality =
-          bestCandidate.tagCount >= 2
-              && (poseInsideField ? bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE : true);
-      // Also force a hard-reset when the odometry pose is outside the field — the estimator
-      // has gone to an impossible state and needs an immediate hard correction.
-      boolean forceReseed = (!hasSeededFromVision || isStale || !poseInsideField) && highQuality;
-
-      double distFromOdometry =
-          bestCandidate.pose.getTranslation().getDistance(currentPose.getTranslation());
-      Logger.recordOutput("Vision/BestCandidateDistFromOdometry", distFromOdometry);
-      Logger.recordOutput("Vision/ForcedReseed", forceReseed);
-      Logger.recordOutput("Vision/OdometryPoseInsideField", poseInsideField);
-      Logger.recordOutput("Vision/CandidateCount", candidateCount);
       Logger.recordOutput("Vision/BestScore", bestCandidate.score);
 
-      if (forceReseed) {
-        // Hard-reset the pose to the best camera reading.
-        drive.setPose(bestCandidate.pose);
-        hasSeededFromVision = true;
-        lastVisionUpdateTimestamp = now;
-      } else if (hasSeededFromVision) {
-        // Submit only the best camera reading to avoid conflicting updates.
-        drive.addVisionMeasurement(
-            bestCandidate.pose, bestCandidate.timestamp, bestCandidate.stdDevs);
+      if (!hasSeededFromVision) {
+        // First seed: only hard-reset when we have a solid multi-tag reading.
+        if (bestCandidate.tagCount >= 2
+            && bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE) {
+          drive.setPose(bestCandidate.pose);
+          hasSeededFromVision = true;
+          lastVisionUpdateTimestamp = now;
+        }
+      } else {
+        boolean isStale =
+            (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
+
+        if (isStale
+            && bestCandidate.tagCount >= 2
+            && bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE) {
+          // Hard-reset after vision was lost for too long.
+          drive.setPose(bestCandidate.pose);
+        } else {
+          // Normal correction — submit as a soft measurement with noise covariance.
+          drive.addVisionMeasurement(
+              bestCandidate.pose, bestCandidate.timestamp, bestCandidate.stdDevs);
+        }
         lastVisionUpdateTimestamp = now;
       }
-      // If we don't have a good reading yet, skip to avoid corrupting an uninitialized pose.
     }
 
-    // Log and alert whenever the estimated pose goes outside the field — useful for diagnosing
-    // odometry divergence in post-match log review and real-time DS console.
+    // Log and alert whenever the estimated pose goes outside the field.
     boolean odomHealthy = isPoseInsideField(currentPose);
     Logger.recordOutput("Vision/OdometryHealthy", odomHealthy);
     if (!odomHealthy) {
@@ -199,20 +161,21 @@ public class Vision extends SubsystemBase {
     // Reject poses outside field bounds
     if (!isPoseInsideField(pose)) return null;
 
-    // Reject if the 3D height solve is wildly wrong — the robot is on the ground so |Z| should
-    // be well under 0.5 m even at the top of a bump (~16.5 cm). A large Z signals corrupted data.
-    if (Math.abs(in.poseZ) > VisionConstants.MAX_POSE_Z_METERS) return null;
+    // Emergency recovery: odometry is outside the field OR vision has been stale for too long.
+    // In either case relax ambiguity and speed/omega filters so recovery can actually fire.
+    boolean isStaleForEmergency =
+        hasSeededFromVision
+            && (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
+    boolean odometryBad = !isPoseInsideField(currentPose);
+    boolean emergencyRecovery = (isStaleForEmergency || odometryBad) && in.tagCount >= 2;
 
-    // When odometry is already outside the field, accept any multi-tag reading regardless of
-    // rotation or speed — recovering to a valid pose outweighs accuracy concerns.
-    boolean criticalRecovery = !isPoseInsideField(currentPose) && in.tagCount >= 2;
+    // Reject if rotating too fast — MegaTag2 accuracy drops with yaw rate.
+    // Skip this check if odometry is bad: we need vision to recover, even if slightly noisy.
+    if (!odometryBad && Math.abs(omega) > VisionConstants.MAX_VISION_OMEGA_RAD_PER_SEC) return null;
 
-    // Skip if rotating too fast since MegaTag2 accuracy drops with yaw rate
-    if (!criticalRecovery && Math.abs(omega) > VisionConstants.MAX_VISION_OMEGA_RAD_PER_SEC)
-      return null;
-
-    // Skip if moving too fast to reduce errors from camera blur and timing lag
-    if (!criticalRecovery && robotSpeed > VisionConstants.MAX_VISION_SPEED_MPS) return null;
+    // Reject if moving too fast — camera blur and timing lag degrade accuracy.
+    // Skip this check if odometry is bad for the same reason.
+    if (!odometryBad && robotSpeed > VisionConstants.MAX_VISION_SPEED_MPS) return null;
 
     // Per-tag-count distance limits
     if (in.tagCount < 2 && in.avgTagDistance > VisionConstants.MAX_SINGLE_TAG_DISTANCE_M)
@@ -220,39 +183,34 @@ public class Vision extends SubsystemBase {
     if (in.tagCount >= 2 && in.avgTagDistance > VisionConstants.MAX_MULTI_TAG_DISTANCE_M)
       return null;
 
-    // Check ambiguity using the worst tag, not the average
-    if (in.tagCount < 2 && in.worstTagAmbiguity > VisionConstants.MAX_SINGLE_TAG_AMBIGUITY)
-      return null;
-    if (in.tagCount >= 2 && in.worstTagAmbiguity > VisionConstants.MAX_MULTI_TAG_AMBIGUITY)
-      return null;
+    // Check ambiguity using the worst tag, not the average.
+    // Skip in emergency recovery — if we're outside the field or stale, ambiguity filtering would
+    // prevent recovery (the stale hard-reset needs a non-null candidate to fire).
+    if (!emergencyRecovery) {
+      if (in.tagCount < 2 && in.worstTagAmbiguity > VisionConstants.MAX_SINGLE_TAG_AMBIGUITY)
+        return null;
+      if (in.tagCount >= 2 && in.worstTagAmbiguity > VisionConstants.MAX_MULTI_TAG_AMBIGUITY)
+        return null;
+    }
 
     // Reject the pose if it is too far from our odometry position at the time the image was taken.
-    // Skip this check entirely when odometry is already outside the field — the pose is clearly
-    // wrong and the plausibility limit would only block us from recovering.
     if (hasSeededFromVision) {
       boolean isStale =
           (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
-      boolean odometryPoseValid = isPoseInsideField(currentPose);
 
-      if (odometryPoseValid) {
-        Pose2d poseAtCapture = drive.samplePoseAt(in.captureTimestamp).orElse(currentPose);
-        double distFromCapture = pose.getTranslation().getDistance(poseAtCapture.getTranslation());
+      Pose2d poseAtCapture = drive.samplePoseAt(in.captureTimestamp).orElse(currentPose);
+      double distFromCapture = pose.getTranslation().getDistance(poseAtCapture.getTranslation());
 
-        double speedBuffer = robotSpeed * 0.05;
-        double maxJump =
-            (in.tagCount >= 2
-                    ? VisionConstants.MAX_PLAUSIBLE_JUMP_MULTI
-                    : VisionConstants.MAX_PLAUSIBLE_JUMP_SINGLE)
-                + speedBuffer;
+      double speedBuffer = robotSpeed * 0.05;
+      double maxJump =
+          (in.tagCount >= 2
+                  ? VisionConstants.MAX_PLAUSIBLE_JUMP_MULTI
+                  : VisionConstants.MAX_PLAUSIBLE_JUMP_SINGLE)
+              + speedBuffer;
 
-        if (!isStale && distFromCapture > maxJump) return null;
-        // If vision has been lost, still limit single-tag jumps to 2 meters
-        if (isStale && in.tagCount < 2 && distFromCapture > 2.0) return null;
-      } else {
-        // Odometry is outside the field — skip plausibility check for multi-tag.
-        // Single-tag is still too noisy to trust for a large correction; reject it.
-        if (in.tagCount < 2) return null;
-      }
+      if (!isStale && distFromCapture > maxJump) return null;
+      // If vision has been lost, still limit single-tag jumps to 2 meters
+      if (isStale && in.tagCount < 2 && distFromCapture > 2.0) return null;
     }
 
     // Set trust values based on tag distance (farther tags are less trustworthy)
@@ -261,8 +219,7 @@ public class Vision extends SubsystemBase {
     double xyStdDev;
     double rotStdDev;
     if (in.tagCount >= 2) {
-      xyStdDev =
-          Math.max(VisionConstants.MULTI_TAG_XY_STD_DEV_COEFFICIENT * d2 / in.tagCount, 0.005);
+      xyStdDev = Math.max(VisionConstants.MULTI_TAG_XY_STD_DEV_COEFFICIENT * d2, 0.02);
       rotStdDev = Math.max(VisionConstants.MULTI_TAG_ROT_STD_DEV_COEFFICIENT * d2, 0.05);
     } else {
       xyStdDev = Math.max(VisionConstants.SINGLE_TAG_XY_STD_DEV_COEFFICIENT * d2, 0.05);
@@ -301,11 +258,10 @@ public class Vision extends SubsystemBase {
   }
 
   private boolean isPoseInsideField(Pose2d pose) {
-    final double BUFFER_METERS = 0.5;
-    return pose.getX() > -BUFFER_METERS
-        && pose.getX() < Constants.FIELD_LENGTH_METERS + BUFFER_METERS
-        && pose.getY() > -BUFFER_METERS
-        && pose.getY() < Constants.FIELD_WIDTH_METERS + BUFFER_METERS;
+    return pose.getX() > 0.0
+        && pose.getX() < Constants.FIELD_LENGTH_METERS
+        && pose.getY() > 0.0
+        && pose.getY() < Constants.FIELD_WIDTH_METERS;
   }
 
   // Holds data for one accepted camera reading to compare against other cameras

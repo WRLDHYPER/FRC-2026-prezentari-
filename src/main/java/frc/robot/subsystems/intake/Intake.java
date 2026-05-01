@@ -1,6 +1,5 @@
 package frc.robot.subsystems.intake;
 
-import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.constants.IntakeConstants;
 import org.littletonrobotics.junction.AutoLogOutput;
@@ -36,10 +35,6 @@ public class Intake extends SubsystemBase {
   private IntakeState state = IntakeState.STOWED;
   // Tracks the incrementally-stepped target position during SLOW_PARTIAL_STOWING
   private double slowRetractTarget = 0.0;
-  // Tracks elapsed time for the SHOOT_SHAKING oscillation
-  private final Timer shakeTimer = new Timer();
-  // Tracks the current commanded position during SHOOT_SHAKING for logging
-  private double currentShakeTarget = 0.0;
 
   public Intake(IntakeIO io) {
     this.io = io;

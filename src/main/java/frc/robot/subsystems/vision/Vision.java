@@ -105,6 +105,7 @@ public class Vision extends SubsystemBase {
           i < VisionConstants.LIMELIGHT_NAMES.length
               ? VisionConstants.LIMELIGHT_NAMES[i]
               : "Camera" + i;
+      Logger.processInputs("Vision/" + cameraName, inputs[i]);
       logTagRays(i, cameraName);
 
       VisionCandidate candidate = evaluateCamera(i, omega, robotSpeed, currentPose, now);
@@ -138,8 +139,11 @@ public class Vision extends SubsystemBase {
       boolean poseInsideField = isPoseInsideField(currentPose);
       // Only hard-reset the pose when we have a solid multi-tag reading.
       // This prevents a bad single-tag reading from jumping the pose to the wrong place.
+      // When already outside the field, drop the score requirement — any multi-tag reading is
+      // better than staying in an impossible state.
       boolean highQuality =
-          bestCandidate.tagCount >= 2 && bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE;
+          bestCandidate.tagCount >= 2
+              && (poseInsideField ? bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE : true);
       // Also force a hard-reset when the odometry pose is outside the field — the estimator
       // has gone to an impossible state and needs an immediate hard correction.
       boolean forceReseed = (!hasSeededFromVision || isStale || !poseInsideField) && highQuality;
@@ -199,11 +203,16 @@ public class Vision extends SubsystemBase {
     // be well under 0.5 m even at the top of a bump (~16.5 cm). A large Z signals corrupted data.
     if (Math.abs(in.poseZ) > VisionConstants.MAX_POSE_Z_METERS) return null;
 
+    // When odometry is already outside the field, accept any multi-tag reading regardless of
+    // rotation or speed — recovering to a valid pose outweighs accuracy concerns.
+    boolean criticalRecovery = !isPoseInsideField(currentPose) && in.tagCount >= 2;
+
     // Skip if rotating too fast since MegaTag2 accuracy drops with yaw rate
-    if (Math.abs(omega) > VisionConstants.MAX_VISION_OMEGA_RAD_PER_SEC) return null;
+    if (!criticalRecovery && Math.abs(omega) > VisionConstants.MAX_VISION_OMEGA_RAD_PER_SEC)
+      return null;
 
     // Skip if moving too fast to reduce errors from camera blur and timing lag
-    if (robotSpeed > VisionConstants.MAX_VISION_SPEED_MPS) return null;
+    if (!criticalRecovery && robotSpeed > VisionConstants.MAX_VISION_SPEED_MPS) return null;
 
     // Per-tag-count distance limits
     if (in.tagCount < 2 && in.avgTagDistance > VisionConstants.MAX_SINGLE_TAG_DISTANCE_M)

@@ -28,12 +28,7 @@ public class Intake extends SubsystemBase {
      * Pivot slowly stepping toward partial stow position at a controlled rate, roller running to
      * feed fuel smoothly. Used during shooting to avoid jamming fuel.
      */
-    SLOW_PARTIAL_STOWING,
-    /**
-     * Pivot oscillates quickly between partial stow and a lower position while the roller runs.
-     * Entered automatically after SLOW_PARTIAL_STOWING reaches its target.
-     */
-    SHOOT_SHAKING
+    SLOW_PARTIAL_STOWING
   }
 
   private final IntakeIO io;
@@ -107,23 +102,6 @@ public class Intake extends SubsystemBase {
                 slowRetractTarget + IntakeConstants.SLOW_PARTIAL_STOW_RATE_ROT_PER_S * 0.02,
                 IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS);
         io.setPivotPosition(slowRetractTarget);
-        if (isPivotNear(IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS)) {
-          shakeTimer.restart();
-          state = IntakeState.SHOOT_SHAKING;
-        }
-        break;
-
-      case SHOOT_SHAKING:
-        io.setRollerVoltage(IntakeConstants.ROLLER_INTAKE_VOLTS);
-        // Oscillate between partial stow (high) and shake-low using a sawtooth on shakeTimer.
-        double phase =
-            (shakeTimer.get() % IntakeConstants.SHOOT_SHAKE_PERIOD_S)
-                / IntakeConstants.SHOOT_SHAKE_PERIOD_S;
-        currentShakeTarget =
-            phase < 0.5
-                ? IntakeConstants.PIVOT_SHOOT_SHAKE_LOW_ROTATIONS
-                : IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS;
-        io.setPivotPositionFast(currentShakeTarget);
         break;
     }
   }
@@ -136,8 +114,7 @@ public class Intake extends SubsystemBase {
     if (state == IntakeState.STOWED
         || state == IntakeState.PARTIAL_STOWED
         || state == IntakeState.PARTIAL_STOWING
-        || state == IntakeState.SLOW_PARTIAL_STOWING
-        || state == IntakeState.SHOOT_SHAKING) {
+        || state == IntakeState.SLOW_PARTIAL_STOWING) {
       state = IntakeState.DEPLOYING;
     } else if (state == IntakeState.DEPLOYED_IDLE) {
       state = IntakeState.INTAKING;
@@ -176,7 +153,7 @@ public class Intake extends SubsystemBase {
    * position so motion is continuous regardless of where the arm is.
    */
   public void slowPartialStow() {
-    if (state != IntakeState.SLOW_PARTIAL_STOWING && state != IntakeState.SHOOT_SHAKING) {
+    if (state != IntakeState.SLOW_PARTIAL_STOWING) {
       slowRetractTarget = inputs.pivotPositionRotations;
       state = IntakeState.SLOW_PARTIAL_STOWING;
     }
@@ -225,7 +202,6 @@ public class Intake extends SubsystemBase {
       case DEPLOYING, INTAKING, DEPLOYED_IDLE -> IntakeConstants.PIVOT_DEPLOYED_ROTATIONS;
       case PARTIAL_STOWING, PARTIAL_STOWED -> IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS;
       case SLOW_PARTIAL_STOWING -> slowRetractTarget;
-      case SHOOT_SHAKING -> currentShakeTarget;
     };
   }
 

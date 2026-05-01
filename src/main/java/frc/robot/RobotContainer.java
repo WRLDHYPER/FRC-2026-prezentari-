@@ -77,8 +77,10 @@ public class RobotContainer {
   private static final Pose3d[] ZEROED_COMPONENT_POSES = {new Pose3d(), new Pose3d(), new Pose3d()};
   private final Pose3d[] finalComponentPoses = new Pose3d[3];
 
-  // Stored so Vision can check if a ShootCommand is running.
+  // Stored so Vision can check if a ShootCommand or StaticShootCommand is running.
   private ShootCommand shootCommand = null;
+  private StaticShootCommand staticShootCmd2m = null;
+  private StaticShootCommand staticShootCmd35m = null;
 
   // Controller
   private final CommandPS5Controller controller = new CommandPS5Controller(0);
@@ -106,7 +108,10 @@ public class RobotContainer {
         vision =
             new Vision(
                 drive,
-                () -> shootCommand != null && shootCommand.isScheduled(),
+                () ->
+                    (shootCommand != null && shootCommand.isScheduled())
+                        || (staticShootCmd2m != null && staticShootCmd2m.isScheduled())
+                        || (staticShootCmd35m != null && staticShootCmd35m.isScheduled()),
                 cameraTransforms(),
                 new VisionIOLimelight("limelight-left"),
                 new VisionIOLimelight("limelight-right"),
@@ -145,7 +150,10 @@ public class RobotContainer {
         vision =
             new Vision(
                 drive,
-                () -> shootCommand != null && shootCommand.isScheduled(),
+                () ->
+                    (shootCommand != null && shootCommand.isScheduled())
+                        || (staticShootCmd2m != null && staticShootCmd2m.isScheduled())
+                        || (staticShootCmd35m != null && staticShootCmd35m.isScheduled()),
                 cameraTransforms(),
                 new VisionIOSim(
                     driveSimulation::getSimulatedDriveTrainPose,
@@ -240,14 +248,12 @@ public class RobotContainer {
     controller.triangle().onTrue(Commands.runOnce(intake::partialStow, intake));
 
     // Static 2-meter shot with no heading control
-    controller
-        .square()
-        .whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake, 2.0));
+    staticShootCmd2m = new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake, 2.0);
+    controller.square().whileTrue(staticShootCmd2m);
 
     // Static 3.5-meter shot with no heading control
-    controller
-        .circle()
-        .whileTrue(new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake, 3.5));
+    staticShootCmd35m = new StaticShootCommand(shooter, hood, feeder, rollerFloor, intake, 3.5);
+    controller.circle().whileTrue(staticShootCmd35m);
 
     // Eject game piece: reverses intake roller, feeder, and roller floor to clear jams
     controller

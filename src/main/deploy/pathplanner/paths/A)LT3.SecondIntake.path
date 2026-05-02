@@ -9,7 +9,7 @@
       "prevControl": null,
       "nextControl": {
         "x": 3.418586401806412,
-        "y": 7.375639314530666
+        "y": 7.375639314530667
       },
       "isLocked": false,
       "linkedName": "A)LTFirstShootEnd"
@@ -21,11 +21,11 @@
       },
       "prevControl": {
         "x": 3.595351333569732,
-        "y": 7.364920410478071
+        "y": 7.364920410478072
       },
       "nextControl": {
         "x": 4.746806614963943,
-        "y": 7.375465680910223
+        "y": 7.3754656809102235
       },
       "isLocked": false,
       "linkedName": null
@@ -37,7 +37,7 @@
       },
       "prevControl": {
         "x": 5.339475576235782,
-        "y": 7.554420090398968
+        "y": 7.554420090398969
       },
       "nextControl": {
         "x": 6.224788571778322,
@@ -57,7 +57,7 @@
       },
       "nextControl": {
         "x": 5.9643727812725285,
-        "y": 5.4071007974694873
+        "y": 5.407100797469488
       },
       "isLocked": false,
       "linkedName": null
@@ -85,7 +85,7 @@
       },
       "prevControl": {
         "x": 7.148809808399846,
-        "y": 4.414718479376146
+        "y": 4.4147184793761465
       },
       "nextControl": null,
       "isLocked": false,
@@ -95,11 +95,11 @@
   "rotationTargets": [
     {
       "waypointRelativePos": 0.5560165975103706,
-      "rotationDegrees": 0.0
+      "rotationDegrees": -0.0
     },
     {
       "waypointRelativePos": 1.2381742738589316,
-      "rotationDegrees": 0.0
+      "rotationDegrees": -0.0
     },
     {
       "waypointRelativePos": 2.99087136929451,

@@ -7,7 +7,19 @@
         {
           "type": "path",
           "data": {
-            "pathName": "B)MoveToShoot"
+            "pathName": "B)1.MoveToShoot"
+          }
+        },
+        {
+          "type": "named",
+          "data": {
+            "name": "ShootCommand3.5s"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "B)2.IntakeDepot"
           }
         },
         {

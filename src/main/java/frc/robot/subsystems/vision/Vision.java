@@ -68,23 +68,16 @@ public class Vision extends SubsystemBase {
 
   @Override
   public void periodic() {
-    double headingDeg = drive.getRotation().getDegrees();
     ChassisSpeeds speeds = drive.getChassisSpeeds();
     double robotSpeed = Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond);
     double omega = speeds.omegaRadiansPerSecond;
     Pose2d currentPose = drive.getPose();
     double now = Timer.getFPGATimestamp();
-    double yawRateDegPerSec = Math.toDegrees(omega);
-    double pitchDeg = drive.getGyroPitchDegrees();
-    double rollDeg = drive.getGyroRollDegrees();
 
     int candidateCount = 0;
     VisionCandidate bestCandidate = null;
 
     for (int i = 0; i < ios.length; i++) {
-      // Send robot orientation to the Limelight before reading pose. MegaTag2 needs this.
-      ios[i].setRobotOrientation(headingDeg, yawRateDegPerSec, pitchDeg, rollDeg);
-
       ios[i].updateInputs(inputs[i]);
       String cameraName =
           i < VisionConstants.LIMELIGHT_NAMES.length
@@ -118,11 +111,16 @@ public class Vision extends SubsystemBase {
       } else {
         boolean isStale =
             (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
+        boolean odometryBad = !isPoseInsideField(currentPose);
 
-        if (isStale
-            && bestCandidate.tagCount >= 2
-            && bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE) {
-          // Hard-reset after vision was lost for too long.
+        // Hard-reset when vision has been lost for too long OR odometry has gone outside the field.
+        // In both cases the pose estimator is in a bad state and a soft correction won't fix it.
+        boolean shouldReseed =
+            (isStale || odometryBad)
+                && bestCandidate.tagCount >= 2
+                && bestCandidate.score >= VisionConstants.MIN_RESEED_SCORE;
+
+        if (shouldReseed) {
           drive.setPose(bestCandidate.pose);
         } else {
           // Normal correction — submit as a soft measurement with noise covariance.
@@ -161,6 +159,9 @@ public class Vision extends SubsystemBase {
     // Reject poses outside field bounds
     if (!isPoseInsideField(pose)) return null;
 
+    // Reject if MegaTag2 3D solve placed the robot off the ground (corrupted solve).
+    if (Math.abs(in.poseZ) > VisionConstants.MAX_POSE_Z_METERS) return null;
+
     // Emergency recovery: odometry is outside the field OR vision has been stale for too long.
     // In either case relax ambiguity and speed/omega filters so recovery can actually fire.
     boolean isStaleForEmergency =
@@ -177,11 +178,15 @@ public class Vision extends SubsystemBase {
     // Skip this check if odometry is bad for the same reason.
     if (!odometryBad && robotSpeed > VisionConstants.MAX_VISION_SPEED_MPS) return null;
 
-    // Per-tag-count distance limits
+    // Per-tag-count distance limits.
+    // Single-tag distance always applies — single-tag is too noisy at long range even for recovery.
+    // Multi-tag distance is bypassed when odometry is outside the field so we can recover even
+    // when the robot is far from its nearest visible tags.
     if (in.tagCount < 2 && in.avgTagDistance > VisionConstants.MAX_SINGLE_TAG_DISTANCE_M)
       return null;
-    if (in.tagCount >= 2 && in.avgTagDistance > VisionConstants.MAX_MULTI_TAG_DISTANCE_M)
-      return null;
+    if (!odometryBad
+        && in.tagCount >= 2
+        && in.avgTagDistance > VisionConstants.MAX_MULTI_TAG_DISTANCE_M) return null;
 
     // Check ambiguity using the worst tag, not the average.
     // Skip in emergency recovery — if we're outside the field or stale, ambiguity filtering would
@@ -194,7 +199,9 @@ public class Vision extends SubsystemBase {
     }
 
     // Reject the pose if it is too far from our odometry position at the time the image was taken.
-    if (hasSeededFromVision) {
+    // Skip entirely when odometry is outside the field — poseAtCapture would be the wrong odometry
+    // pose, so distFromCapture would be huge and block recovery.
+    if (hasSeededFromVision && !odometryBad) {
       boolean isStale =
           (now - lastVisionUpdateTimestamp) > VisionConstants.STALE_SEED_TIMEOUT_SECONDS;
 

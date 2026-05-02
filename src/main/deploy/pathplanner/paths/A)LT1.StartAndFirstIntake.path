@@ -4,12 +4,12 @@
     {
       "anchor": {
         "x": 4.39,
-        "y": 7.43
+        "y": 7.430000000000001
       },
       "prevControl": null,
       "nextControl": {
         "x": 5.554356144872234,
-        "y": 7.43
+        "y": 7.430000000000001
       },
       "isLocked": false,
       "linkedName": null
@@ -17,15 +17,15 @@
     {
       "anchor": {
         "x": 6.889305733595558,
-        "y": 7.0839779830266717
+        "y": 7.0839779830266725
       },
       "prevControl": {
         "x": 6.454120368383716,
-        "y": 7.5177974958912767
+        "y": 7.517797495891277
       },
       "nextControl": {
         "x": 7.362917769408754,
-        "y": 6.6118524037042174
+        "y": 6.6118524037042175
       },
       "isLocked": false,
       "linkedName": null
@@ -37,7 +37,7 @@
       },
       "prevControl": {
         "x": 7.6769135289412835,
-        "y": 5.3032548782702477
+        "y": 5.303254878270248
       },
       "nextControl": null,
       "isLocked": false,
@@ -83,7 +83,7 @@
   "folder": "A)LTUnderTrench2Sweeps",
   "idealStartingState": {
     "velocity": 0,
-    "rotation": 0.0
+    "rotation": -0.0
   },
   "useDefaultConstraints": true
 }

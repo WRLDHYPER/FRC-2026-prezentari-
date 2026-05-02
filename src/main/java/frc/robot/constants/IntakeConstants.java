@@ -12,7 +12,7 @@ public final class IntakeConstants {
   // Pivot setpoints in pivot axle rotations
   // 0.0 = fully deployed, 0.16 = partial stow, 0.33 = fully stowed
   public static final double PIVOT_DEPLOYED_ROTATIONS = 0.0;
-  public static final double PIVOT_PARTIAL_STOW_ROTATIONS = 0.16;
+  public static final double PIVOT_PARTIAL_STOW_ROTATIONS = 0.18;
   public static final double PIVOT_STOWED_ROTATIONS = 0.33;
   public static final double PIVOT_AT_GOAL_TOLERANCE_ROTATIONS = 0.02;
 
@@ -33,7 +33,7 @@ public final class IntakeConstants {
   public static final double MOTION_MAGIC_ACCELERATION = 8.0;
 
   // Slow retract rate during shooting to push fuel forward without jamming
-  public static final double SLOW_PARTIAL_STOW_RATE_ROT_PER_S = 0.16;
+  public static final double SLOW_PARTIAL_STOW_RATE_ROT_PER_S = 0.4;
 
   // Shake oscillation during shooting — pivot bounces between partial stow and this lower position
   public static final double PIVOT_SHOOT_SHAKE_LOW_ROTATIONS = 0.08;

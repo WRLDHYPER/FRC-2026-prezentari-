@@ -13,8 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Vision IO implementation for a Limelight camera using MegaTag2 AprilTag pose estimation over
- * NetworkTables.
+ * Vision IO implementation for a Limelight camera using MegaTag1 (unconstrained 6DOF) AprilTag pose
+ * estimation over NetworkTables.
  */
 public class VisionIOLimelight implements VisionIO {
   // Used to look up tag positions for visualization only
@@ -46,11 +46,7 @@ public class VisionIOLimelight implements VisionIO {
   // Per-tag data array from the Limelight
   private final DoubleArrayEntry rawFiducialsEntry;
 
-  // NT entry for sending robot orientation to Limelight (needed for MegaTag2)
-  private final DoubleArrayEntry orientationEntry;
-
   // Reused buffers to avoid allocations every loop
-  private final double[] orientationBuf = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
   private final List<Pose3d> tagPosesBuf = new ArrayList<>();
 
   public VisionIOLimelight(String name) {
@@ -62,7 +58,6 @@ public class VisionIOLimelight implements VisionIO {
     botposeEntry = table.getDoubleArrayTopic("botpose_wpiblue").getEntry(new double[] {});
     tvEntry = table.getDoubleTopic("tv").getEntry(0.0);
     rawFiducialsEntry = table.getDoubleArrayTopic("rawfiducials").getEntry(new double[] {});
-    orientationEntry = table.getDoubleArrayTopic("robot_orientation_set").getEntry(new double[] {});
   }
 
   @Override
@@ -116,20 +111,6 @@ public class VisionIOLimelight implements VisionIO {
     inputs.worstTagAmbiguity = worstAmbiguity;
     inputs.visibleTagPoses =
         FIELD_LAYOUT != null ? tagPosesBuf.toArray(new Pose3d[tagPosesBuf.size()]) : new Pose3d[0];
-  }
-
-  @Override
-  public void setRobotOrientation(
-      double yawDegrees, double yawRateDegPerSec, double pitchDegrees, double rollDegrees) {
-    // MegaTag2 needs [yaw, yawRate, pitch, pitchRate, roll, rollRate].
-    // Sending pitch and roll helps it correct for camera tilt on ramps.
-    orientationBuf[0] = yawDegrees;
-    orientationBuf[1] = yawRateDegPerSec;
-    orientationBuf[2] = pitchDegrees;
-    // orientationBuf[3] = pitchRate (not available, leave 0)
-    orientationBuf[4] = rollDegrees;
-    // orientationBuf[5] = rollRate (not available, leave 0)
-    orientationEntry.set(orientationBuf);
   }
 
   public String getName() {

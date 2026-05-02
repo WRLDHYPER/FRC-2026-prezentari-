@@ -12,7 +12,6 @@ import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.constants.Constants;
-import frc.robot.constants.IntakeConstants;
 import frc.robot.constants.ShootComConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.feeder.Feeder;
@@ -26,8 +25,8 @@ import org.littletonrobotics.junction.Logger;
 /**
  * Points the robot at the hub or a pass zone based on where we are on the field, then spins up the
  * shooter and sets the hood angle. Once the heading and speed are both ready, it runs the feeder
- * and slowly retracts the intake to push fuel into the feeder. When released, it redeploys the
- * intake and leaves the shooter spinning slowly.
+ * and slowly retracts the intake to partial stow. When released, it leaves the shooter spinning
+ * slowly.
  */
 public class ShootCommand extends Command {
 
@@ -63,19 +62,9 @@ public class ShootCommand extends Command {
               ShootComConstants.HEADING_MAX_VEL_RAD_PER_S,
               ShootComConstants.HEADING_MAX_ACCEL_RAD_PER_S2));
 
-  private enum ShakePhase {
-    /** Slowly stowing toward partial stow position for the first time. */
-    INITIAL_STOW,
-    /** Redeploying back to intake position to shake loose stuck fuel. */
-    REDEPLOYING,
-    /** Slowly stowing again after the shake redeploy. */
-    RESTOWING
-  }
-
   private TargetType targetType = TargetType.HUB;
   // Saved here so isReadyToFire() can read it without recalculating each call.
   private Rotation2d currentTargetHeading = Rotation2d.kZero;
-  private ShakePhase shakePhase = ShakePhase.INITIAL_STOW;
 
   /** Aims and shoots without any driver translation input. Robot stays in place while aiming. */
   public ShootCommand(
@@ -89,8 +78,9 @@ public class ShootCommand extends Command {
   }
 
   /**
-   * Auto mode constructor. Reads pose from drive for targeting but does not require drive, so
-   * PathPlanner can still control it at the same time.
+   * Auto mode constructor. Does not require drive (so PathPlanner can still run paths in parallel),
+   * but still commands drive heading when {@code lockHeading=true}. Use this for named commands
+   * that run sequentially between paths where the robot needs to rotate to aim.
    */
   public ShootCommand(
       Drive drive,
@@ -158,7 +148,6 @@ public class ShootCommand extends Command {
   @Override
   public void initialize() {
     headingController.reset(drive.getRotation().getRadians());
-    shakePhase = ShakePhase.INITIAL_STOW;
     updateTargetType();
     // Pre-seed shooter/hood so they start spinning before the first execute tick
     applyShooterState();
@@ -187,24 +176,7 @@ public class ShootCommand extends Command {
     if (ready) {
       rollerFloor.runForward();
       feeder.runForward();
-      // Move the intake toward partial stow, then shake it back to deployed once to unstick fuel.
-      switch (shakePhase) {
-        case INITIAL_STOW -> {
-          intake.slowPartialStow();
-          if (intake.getPivotPosition()
-              >= IntakeConstants.PIVOT_PARTIAL_STOW_ROTATIONS
-                  - IntakeConstants.PIVOT_AT_GOAL_TOLERANCE_ROTATIONS) {
-            shakePhase = ShakePhase.REDEPLOYING;
-          }
-        }
-        case REDEPLOYING -> {
-          intake.deploy();
-          if (intake.isDeployed()) {
-            shakePhase = ShakePhase.RESTOWING;
-          }
-        }
-        case RESTOWING -> intake.slowPartialStow();
-      }
+      intake.slowPartialStow();
     } else {
       rollerFloor.stop();
       feeder.stop();
@@ -268,8 +240,6 @@ public class ShootCommand extends Command {
     if (!autoMode) {
       drive.stop();
     }
-    // Redeploy the intake and resume intaking
-    intake.deploy();
   }
 
   @Override
@@ -285,8 +255,8 @@ public class ShootCommand extends Command {
     double shooterError = Math.abs(shooter.getVelocity() - shooter.getVelocitySetpoint());
     boolean shooterOk = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
     Logger.recordOutput("ShootCommand/ShooterErrorRPS", shooterError);
-    if (autoMode || !lockHeading) {
-      // In auto or when heading lock is disabled, only check shooter speed
+    if (!lockHeading) {
+      // Heading lock disabled (e.g. NoLockShootCommand): only check shooter speed
       return shooterOk;
     }
     double headingError =

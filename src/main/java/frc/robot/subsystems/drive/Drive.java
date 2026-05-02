@@ -56,6 +56,9 @@ public class Drive extends SubsystemBase {
   // Max plausible wheel travel per 250 Hz odometry sample (4 ms). Robot top speed ~5 m/s → 0.02 m
   // per sample. Anything above 0.1 m (≈ 25 m/s) cannot be real and signals an encoder reset.
   private static final double MAX_WHEEL_DELTA_METERS_PER_SAMPLE = 0.1;
+  // Max plausible gyro heading change per 250 Hz sample. Robot max yaw ~540°/s → ~2.2°/sample.
+  // Anything above 20° (= 5000°/s equivalent) signals a Pigeon 2 reset/glitch after a brownout.
+  private static final double MAX_GYRO_DELTA_DEG_PER_SAMPLE = 5.0;
   public static final double DRIVE_BASE_RADIUS =
       Math.max(
           Math.max(
@@ -315,11 +318,21 @@ public class Drive extends SubsystemBase {
       }
 
       // Update gyro angle
-      if (gyroInputs.connected) {
-        // Use the real gyro angle
-        rawGyroRotation = gyroInputs.odometryYawPositions[i];
+      if (gyroInputs.connected && i < gyroInputs.odometryYawPositions.length) {
+        Rotation2d candidate = gyroInputs.odometryYawPositions[i];
+        double gyroDeltaDeg = Math.abs(candidate.minus(rawGyroRotation).getDegrees());
+        if (gyroDeltaDeg > MAX_GYRO_DELTA_DEG_PER_SAMPLE) {
+          // Pigeon 2 heading jumped impossibly fast — likely a brownout glitch or reset.
+          // Fall back to wheel integration for this sample and log the event.
+          Logger.recordOutput("Drive/GyroJumpDegrees", gyroDeltaDeg);
+          Twist2d twist = kinematics.toTwist2d(moduleDeltas);
+          rawGyroRotation = rawGyroRotation.plus(new Rotation2d(twist.dtheta));
+        } else {
+          rawGyroRotation = candidate;
+        }
       } else {
-        // Use the angle delta from the kinematics and module deltas
+        // Gyro disconnected or queue is shorter than drive queue — use wheel integration.
+        Logger.recordOutput("Drive/GyroQueueShort", true);
         Twist2d twist = kinematics.toTwist2d(moduleDeltas);
         rawGyroRotation = rawGyroRotation.plus(new Rotation2d(twist.dtheta));
       }

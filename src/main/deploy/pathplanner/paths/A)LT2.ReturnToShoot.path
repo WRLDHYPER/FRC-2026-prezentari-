@@ -9,7 +9,7 @@
       "prevControl": null,
       "nextControl": {
         "x": 7.348771084340053,
-        "y": 5.753638554216669
+        "y": 5.7536385542166695
       },
       "isLocked": false,
       "linkedName": "A)LTFirstIntakeEnd"
@@ -21,11 +21,11 @@
       },
       "prevControl": {
         "x": 6.92177155975032,
-        "y": 7.2259221448573805
+        "y": 7.225922144857381
       },
       "nextControl": {
         "x": 5.310112826630811,
-        "y": 7.4516259494217005
+        "y": 7.4516259494217
       },
       "isLocked": false,
       "linkedName": null
@@ -37,7 +37,7 @@
       },
       "prevControl": {
         "x": 4.030536238269264,
-        "y": 7.4528932574786085
+        "y": 7.452893257478609
       },
       "nextControl": {
         "x": 3.4588278543496096,
@@ -53,7 +53,7 @@
       },
       "prevControl": {
         "x": 3.162605161356923,
-        "y": 7.0904031481668596
+        "y": 7.09040314816686
       },
       "nextControl": null,
       "isLocked": false,
@@ -63,11 +63,11 @@
   "rotationTargets": [
     {
       "waypointRelativePos": 1.3269709543568466,
-      "rotationDegrees": 0.0
+      "rotationDegrees": -0.0
     },
     {
       "waypointRelativePos": 2.0,
-      "rotationDegrees": 0.0
+      "rotationDegrees": -0.0
     }
   ],
   "constraintZones": [],

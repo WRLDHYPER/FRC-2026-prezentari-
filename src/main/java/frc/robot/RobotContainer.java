@@ -202,9 +202,9 @@ public class RobotContainer {
     drive.setDefaultCommand(
         DriveCommands.joystickDrive(
             drive,
-            () -> -controller.getLeftY(),
-            () -> -controller.getLeftX(),
-            () -> -controller.getRightX() * 0.8));
+            () -> -controller.getLeftY() * 0.35,
+            () -> -controller.getLeftX() * 0.35,
+            () -> -controller.getRightX() * 0.5));
 
     // Heading lock to nearest cardinal parallel to field walls (0 or 180 degrees), XY still active
     controller

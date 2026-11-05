@@ -49,8 +49,8 @@ public class StaticShootCommand extends Command {
 
   @Override
   public void execute() {
-    shooter.runVelocity(ShootComConstants.SHOOT_VELOCITY_LUT.get(distanceM));
-    hood.setAngle(ShootComConstants.HOOD_ANGLE_LUT.get(distanceM));
+    shooter.runVelocity(20.0);
+    hood.setAngle(0); // 0 -> 1.4
 
     double shooterError = Math.abs(shooter.getVelocity() - shooter.getVelocitySetpoint());
     boolean rpsReady = shooterError <= ShootComConstants.SHOOTER_READY_RPS_TOLERANCE;
